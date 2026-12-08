@@ -27,9 +27,15 @@ HQ, HKV, D = 32, 8, 128  # Qwen3-4B-Instruct-2507: 32 q heads, 8 kv heads, head_
 def make_qkv(seq: int, dtype: torch.dtype):
     torch.manual_seed(0)
     g = torch.Generator(device="cuda").manual_seed(0)
-    q = torch.randn(1, HQ, seq, D, device="cuda", dtype=dtype, generator=g)
-    k = torch.randn(1, HKV, seq, D, device="cuda", dtype=dtype, generator=g)
-    v = torch.randn(1, HKV, seq, D, device="cuda", dtype=dtype, generator=g)
+    # FA2 and FA4 take (B, S, H, D); SDPA takes (B, H, S, D). Keep the (B, S, H, D)
+    # layout here and transpose inside sdpa_fn, so all three backends see the same
+    # attention problem. The first version of this script passed (B, H, S, D) to
+    # FA2/FA4, which silently computed an attention over 32 positions with seq
+    # heads -- hence an impossible 0.0008 s at seq 32768 and a total mismatch
+    # against the fp32 reference.
+    q = torch.randn(1, seq, HQ, D, device="cuda", dtype=dtype, generator=g).requires_grad_(True)
+    k = torch.randn(1, seq, HKV, D, device="cuda", dtype=dtype, generator=g).requires_grad_(True)
+    v = torch.randn(1, seq, HKV, D, device="cuda", dtype=dtype, generator=g).requires_grad_(True)
     return q, k, v
 
 
@@ -79,6 +85,7 @@ def main() -> int:
     from flash_attn.cute.interface import flash_attn_func as fa4
 
     def sdpa_fn(q, k, v):
+        # q/k/v are (B, S, H, D) here; SDPA wants (B, H, S, D).
         return F.scaled_dot_product_attention(
             q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2),
             is_causal=True, enable_gqa=True,
