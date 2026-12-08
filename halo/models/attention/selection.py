@@ -176,19 +176,21 @@ def _detect_attention_impl() -> str:
     # base commit -- which does not read it -- keeps its own default and the two sides differ
     # only in the kernel they run.
     if preferred == "flash_attention_4" and (sm120 := consumer_blackwell_attn_impl()):
-        if is_global_main_process():
-            logger.info(
-                f"{preferred} is this GPU's flash backend by architecture, but this is consumer Blackwell "
-                f"(compute capability {torch.cuda.get_device_capability()[0]}.x), whose flash kernels lack "
-                f"the SM100 backward kernel FA4 needs to be fast. Taking {sm120} instead; set "
-                f"HALO_SM120_ATTN to choose another."
-            )
+        if sm120 == "sdpa":
+            # SDPA is not a flash build: it has no entry in ``_FLASH_KERNEL_MODULES``.
+            if is_global_main_process():
+                logger.info(
+                    f"{preferred} is this GPU's flash backend by architecture, but this is consumer Blackwell "
+                    f"(compute capability {torch.cuda.get_device_capability()[0]}.x), whose flash kernels lack "
+                    f"the SM100 backward kernel FA4 needs to be fast. Taking sdpa instead; set "
+                    f"HALO_SM120_ATTN to choose another."
+                )
+            return "sdpa"
         detected, build_note = sm120, ""
         try:
             flash_kernel(detected)
             build_note = f" ({_FLASH_KERNEL_MODULES[detected][-1]} installed)"
-        except (ImportError, KeyError):
-            # ``sdpa`` is not a flash build: it has no entry in ``_FLASH_KERNEL_MODULES``.
+        except ImportError:
             detected, build_note = "flash_attention_2", f" ({_FLASH_KERNEL_MODULES['flash_attention_2'][-1]} not installed)"
         if is_global_main_process():
             logger.info(f"{detected} is this GPU's flash backend{build_note}; model-level checks may move a model off it.")
