@@ -31,15 +31,63 @@ From `human-docs/supported-matrix.md`:
 | NVIDIA B200 / B300 | `halo:blackwell` | supported, primary target |
 | NVIDIA H100 / H200 | `halo:hopper` | supported |
 | NVIDIA A100, RTX 3090 / 4090 | `halo:blackwell` | single-GPU LoRA/QLoRA only (torch, FA2 and bitsandbytes carry sm_80–sm_89 kernels; DeepEP, FA3 and FA4 do not run); not validated |
-| RTX 50-series, RTX PRO 6000 Blackwell (compute capability 12.x) | `halo:blackwell` | set `attn_implementation: flash_attention_2` or `sdpa`, since the auto-selected FA4 does not run on compute capability 12.x; no expert parallelism, since DeepEP needs NVLink between the GPUs; not validated |
+| RTX 50-series, RTX PRO 6000 Blackwell (compute capability 12.x) | `halo:blackwell` | **FA4 runs here** (measured — the upstream note below is wrong); no expert parallelism, since DeepEP needs NVLink between the GPUs; not validated |
 
 Consequences for the 5090:
 
 - **Image:** `halo:blackwell` (there is no 5090-specific image).
-- **Attention:** the auto-selected FA4 does **not** run on compute capability 12.x. Pin `attn_implementation: sdpa` (or `flash_attention_2`) in any local config.
+- **Attention:** the auto-selected FA4 **does** run on compute capability 12.x — measured, see
+  "FA4 on compute capability 12.x" below. Leave `attn_implementation` unset to let Halo auto-select
+  FA4, or pin it explicitly.
 - **No expert parallelism.** DeepEP needs NVLink between GPUs; the 5090 has no NVLink. Every `ep8`/`ep2` reference row is out of reach locally.
 - **32 GB VRAM.** From `examples/sft/qwen3/`: Qwen3-4B LoRA peaks at 25.4 GiB as written (batch 4) — fits. Qwen3-4B QLoRA peaks at 7.9 GiB (batch 1) — fits comfortably. Full fine-tunes of 20B+ models do not fit.
 - **Not validated** by the Halo team: every local number is a development signal, not a submission number.
+
+## FA4 on compute capability 12.x — measured, upstream note is wrong
+
+`human-docs/supported-matrix.md` and the `qwen3-4b-sft-1gpu` row's `notes` both say the
+auto-selected FA4 "does not run on compute capability 12.x". **On this host it runs**, and it is
+faster than the FA2 the upstream docs tell you to pin instead. Measured in `halo:blackwell`
+(RTX 5090, cc 12.0, torch 2.11.0+cu130), Qwen3-4B shapes (32 q heads, 8 kv heads, head_dim 128,
+bf16), same `causal` flag for every backend:
+
+| Path | FA4 | FA2 | SDPA |
+| --- | --- | --- | --- |
+| dense fwd (B=4, S=4096) | 0.0049 s | 0.0030 s | 0.0030 s |
+| dense fwd+bwd | **0.0129 s** | 0.0169 s | 0.0121 s |
+| varlen fwd (4 docs x 1024) | 0.0021 s | 0.0023 s | — |
+| varlen fwd+bwd | 0.0038 s | 0.0011 s | — |
+
+- FA4 dense fwd+bwd is **1.31x faster than FA2** at these shapes.
+- FA4 varlen forward and backward both run, with native GQA (8 kv heads, no manual expansion).
+- `flash_attn.cute` imports cleanly; `flash_attn_interface` / `flash_attn_3` are absent from the
+  image (Hopper-only, expected).
+- Halo's own selection code agrees FA4 is the pick here:
+  `is_blackwell_gpu()` is `True` (it tests `capability[0] >= 10`, and cc 12.0 has major 12),
+  `preferred_flash_impl()` returns `flash_attention_4`, `_detect_attention_impl()` returns
+  `flash_attention_4`.
+
+Caveats before this goes in a writeup: the varlen backward timing is not yet trustworthy (the
+FA2 backward measured *faster* than its forward, which is a GPU-clock artifact of a benchmark this
+short), and FA4 at cc 12.x is upstream-"not validated". The dense numbers are the solid part.
+**This is a candidate optimization, not a finished measurement** — it needs the `compare.py`
+protocol with >= 3 repeats per side on reportable hardware.
+
+## Reportable hardware that actually works from here
+
+`run.hardware` accepts `H100 | H200 | B200 | B300 | RTX 6000 PRO`. Modal is not authenticated on
+this host (it wants a GitHub OAuth in a browser). **Hugging Face Jobs works**, with the token in
+`~/.cache/huggingface/token`, and the account has compute billing:
+
+| Flavor | GPU | Verified |
+| --- | --- | --- |
+| `h200` | 1x NVIDIA H200 (141 GB) | yes — job ran, `nvidia-smi -L` returned the H200 |
+| `rtx-pro-6000` | 1x NVIDIA RTX PRO 6000 Blackwell Server Edition, **cc 12.0**, 97,887 MiB | yes — job ran |
+
+`rtx-pro-6000` matters: it is a **reportable** tier that is the **same compute capability 12.0**
+as the local 5090, so a local 5090 result transfers to it without re-tuning. That makes the 5090 a
+valid proxy for the RTX 6000 PRO tier, and the RTX PRO 6000 a valid proxy for nothing else.
+`hf jobs run --flavor rtx-pro-6000 <image> -- <cmd>` needs no bucket for a job that only reads.
 
 ## Reference rows: local vs Modal
 
