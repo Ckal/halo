@@ -79,7 +79,24 @@ same `causal=True` on every backend, median of 5 after warmup (local RTX 5090, `
 | 16 384 | 0.0127 | 0.0128 | 0.0117 | 0.0539 | **0.0447** | 0.0454 | FA2 |
 | 32 768 | 0.0557 | 0.0512 | 0.0562 | 0.2020 | **0.1835** | 0.1937 | FA2 |
 
-Two things fall out:
+> ### ⚠️ 2026-12-08 16:35 — THIS TABLE IS CONTAMINATED. Do not act on it.
+>
+> These numbers were measured on the **local RTX 5090 between 15:38 and 16:00**, while the user's
+> **ZeroFLOPs "platinum" training run was occupying the same GPU** (started 02:13, still running at
+> 66 % utilization, 15 060 MiB used). A shared GPU makes every timing a measurement of *contention*,
+> not of the kernel.
+>
+> The contamination is **demonstrated, not assumed**: an earlier, shorter sweep on the same host
+> (15:40, `competition/LOCAL-HARDWARE-NOTES.md`) recorded FA4 dense fwd+bwd at 4096 tokens as
+> **0.0129 s vs FA2 0.0169 s — FA4 1.31× faster** — and this later sweep records the *same* shape
+> (4096, dense, fwd+bwd) as FA4 0.0047 vs FA2 0.0048. The two disagree by ~2.7× on the identical
+> configuration. At most one can be right; contention and GPU clock drift explain the difference.
+>
+> **Every local microbenchmark must be re-run on exclusive hardware** — either after platinum
+> finishes, or on the HF Jobs `rtx-pro-6000` tier (cc 12.0, the same architecture, never contended).
+> The upstream-style table above is retained only to show *what the hypothesis is*, not what is true.
+
+Two things fall out (subject to the re-measurement above):
 
 1. **Upstream's B300 table transfers to SM120 as a *ranking*, not as numbers.** Upstream
    (`agent-docs/optimization/flash-attention.md`) shows SDPA ahead of FA4 by 9 % at seq 4 096 on
@@ -124,13 +141,37 @@ then read"*) describes what a *user* must do on cc 12.x hardware — **not** a l
 in the repo. The judges rerun from a clean checkout, and the base is launched with the head's config, so
 editing it makes the block name a row that was not measured.
 
+`AGENTS.md:128` is unambiguous: *"Never edit the kit's files, `rows.yaml`, a row's config or its data, and
+never change one to make a row show a result: a benchmark of the participant's own goes in new files."*
+
 **Consequence: `scripts/benchmarks/reference/configs/qwen3-4b-sft-1gpu.yaml` is OFF LIMITS.**
 Every lever must live in `halo/**` or `scripts/training/**`.
 
-**The legitimate route to the same effect:** the runtime environment. The attention backend is chosen at
-run time by `halo/models/attention/selection.py`. If the code selects FA2/SDPA **by sequence length on
-cc 12.x**, that is a change in `halo/**` — no kit file touched, both sides get the same treatment, the
-workload is unchanged. That is exactly the H2 lever, and it is legal.
+**The legitimate route to the same effect — and it is explicitly sanctioned.** `README.md:231`:
+
+> "A row runs its own config on both commits, and `compare.py` takes no override. So a change that needs a
+> new config key shows in no row, because the base refuses the key and an edited row config gives no result
+> block. **Make such a change the default, or switch it on with a `HALO_` environment variable read through
+> `halo/env.py`.** Set the variable for the whole `run` … Both sides inherit it, and the base ignores a
+> variable it does not read."
+
+This is the A/B mechanism the competition intends: the env var reaches both trees, the base ignores it (it
+never reads that name), and the head honours it. **Our lever must therefore be a default or a `HALO_` env
+knob in `halo/env.py` — never a config edit.**
+
+**Verified:** the row config `scripts/benchmarks/reference/configs/qwen3-4b-sft-1gpu.yaml` sets
+`use_liger_kernel: true`, `optim: adamw_torch_fused`, `gradient_checkpointing: false`,
+`per_device_train_batch_size: ${REF_BATCH}`, `max_length: ${REF_SEQ}`, `seed: 42`, and **neither
+`attn_implementation` nor `bf16`**. So:
+- attention backend is **not** pinned by the row → we can change the runtime default freely;
+- `bf16` is **not** pinned by the row either → it comes from `halo/configs/parser.py:22`, where
+  `_TOOLKIT_DEFAULTS` sets `"bf16": (True, lambda values: not values.get("fp16"))` — i.e. **bf16 is on by
+  default** unless the config explicitly sets `fp16`. The row sets neither, so **the run is bf16** (confirmed
+  by the run's own `"dtype": "bfloat16"`).
+
+That settles H4's precondition: `resolve_bf16_optimizer()` sees `training_args.bf16 == True` and
+`optim_name(adamw_torch_fused) ∈ STOCK_ADAMW_OPTIMIZERS`, so it auto-enables **AdamWBF16**. The optimizer
+path in the measured run is AdamWBF16, and on SM120 it falls back to one kernel launch per parameter tensor.
 
 ### 4c. The optimizer lever — the second real candidate
 
@@ -208,19 +249,35 @@ harness's noise floor at that point is ~0.01 %.** Any real lever must clear that
 
 ## 6. Experiment plan
 
-### Phase A — kernel-level (local 5090, cheap, minutes) ✅ **DONE 2026-12-08**
+### Phase A — kernel-level (local 5090, cheap, minutes) ⚠️ **CONTAMINATED — re-run required**
 1. Long-sequence attention sweep: seq 1024 → 32768, batch 1, FA4 vs FA2 vs SDPA, fwd and fwd+bwd, same
-   `causal` flag, median of ≥5 iterations after warmup. → **Done.** Table in §4.
+   `causal` flag, median of ≥5 iterations after warmup. → **Done, but CONTESTED** (see the warning box in
+   §4): the run shared the GPU with the user's ZeroFLOPs platinum training, and it contradicts an earlier
+   sweep of the identical shape by ~2.7×. **Re-run on exclusive hardware.**
 2. Re-measure varlen fwd+bwd with a longer benchmark to remove the clock artifact. → **Open.**
 3. Verify FA4 numerics vs an fp32 SDPA reference (upstream's tolerance ~2e-3, the bf16 floor). → **Open.**
 4. Measure the logits-tensor memory/time cost at 16k/32k to size the FLCE win. → **Open.**
+
+**Measurement protocol (added 2026-12-08 16:35) — non-negotiable for every local number:**
+
+- **Never benchmark on the 5090 while platinum runs.** Check `nvidia-smi --query-gpu=utilization.gpu,memory.used`
+  before *and* after; a run is only valid if utilization was ~0 % and memory free.
+- Prefer **HF Jobs `rtx-pro-6000`** for anything that decides a lever: it is reportable hardware *and*
+  never contended. `scripts/run_ref_bench_hf.sh` wraps it.
+- **Cross-check against a second measurement of the same shape.** The two sweeps disagreeing by 2.7× is
+  exactly the signal that catches contention. A number that has been measured once is not a number.
+- Report **median of ≥5** with explicit warmup, and record the GPU's clock state — a throttled or
+  boost-limited GPU shifts every kernel time.
+- **Sanity anchor:** the RTX 6000 PRO control run measured **9 384.8 tokens/s/GPU at 4096×1** on
+  *exclusive* hardware. A local 5090 number that does not land in a comparable range for the same
+  workload is a red flag, not a result.
 
 ### Phase B — end-to-end on reportable hardware (HF Jobs, `rtx-pro-6000`)
 
 ```bash
 python scripts/benchmarks/reference/compare.py run qwen3-4b-sft-1gpu \
   --base d18283633f241412d888c2d9a3c3858698be38bd \
-  --points 4096x1 --repeats 3 --root <scratch>
+  --repeats 3 --root <scratch>
 ```
 
 - The harness interleaves base and head launches, ≥3 repeats per side, and alternates which side goes first.
@@ -228,20 +285,37 @@ python scripts/benchmarks/reference/compare.py run qwen3-4b-sft-1gpu \
   (`batch_digests`, `step1_loss`, `loss_band`, `loss_mean`).
 - The required points for `sft-step-time` are **seq 1024, 2048, 4096, 8192, 16384, 32768, each at batch 1
   and at the largest batch that fits** (12 points). A submission that leaves one out is not judged.
-- *Status: **DONE** — HF Jobs `rtx-pro-6000` job `6b1819c76c85904311514746` completed this exact command
-  on 2026-12-08:*
+- *Status: **control run DONE** — HF Jobs `rtx-pro-6000` job `6b1819c76c85904311514746`, 2026-12-08.*
 
 ```
 point                    base tokens/s/GPU   head tokens/s/GPU  speedup  base GiB  head GiB  checks
 seq 4k, batch 1                    9,384.8             9,386.1    1.000      41.1      41.1  finite_loss ok, batch_digests ok, order ok, data ok, step1_loss ok, loss_band ok, loss_mean ok (within noise)
+gain (geometric mean over 1 of 1 points): 1.000 (+0.0%, 0 points outside noise)
 ```
 
-  Interpretation: the harness works end-to-end on the RTX 6000 PRO tier, both sides are loss-equivalent
-  (every check ok), and **identical code yields 1.000** — the control passes. The head code was the same
-  as base (our branch only adds docs and local scripts), so 1.000 is the expected result, not a lever.
-  The model loads with `"dtype": "bfloat16"`.
-  **Open: whether the *optimizer* path is AdamWBF16 (bf16 auto-enable) or stock fused AdamW, and the
-  11 remaining points.**
+  **What this run does and does not prove.** It was launched with `--points 4096x1`, so it measured **1 of
+  the row's 12 points**. `compare.py:390` sets `points_missing = [key for key in row_keys if key not in
+  selected_keys]`, and `judging.py:748-749` turns a non-empty list into a problem:
+  *"--points left out …; the result block reports every point of the row"*. So **this run produces NO result
+  block and cannot be used as `result:` in the manifest** — it was a diagnostic, and `compare.py run` with
+  `--points all` (the default) is what the submission needs.
+  What it *does* prove, and this is worth keeping:
+  - The harness runs end-to-end on the RTX 6000 PRO tier; base and head both train, and every loss-equivalence
+    check passes.
+  - **Identical code yields 1.000** (9 384.8 vs 9 386.1) → the noise floor at this point is ~0.01 %. Any
+    real lever must clear that by orders of magnitude.
+  - The model loads with `"dtype": "bfloat16"`.
+  - Peak 41.1 GiB at 4096×1 — the §4c arithmetic holds (see below).
+  **Open: the remaining 11 points, and the optimizer identity.**
+
+### Phase B2 — the full 12-point run (the expensive one)
+
+`compare.py run <row>` with `--points all` and `--repeats 3`:
+12 points × 2 sides × 3 repeats = **72 measured launches** plus per-side warm-ups, plus the **max-batch
+probe** (up to `max_batch_probe: 6` full 100-step launches per sequence length, on the **base** tree only —
+`compare.py:178-194`). Rough estimate: **8–12 GPU-hours on one RTX PRO 6000.** Budget approval required
+before launching (§11). `run.minutes` in the manifest is the cost of `run.command`, which per README:228 is
+**one `measure` command at one point**, not the whole sweep — so the judges' 30-minute rerun stays cheap.
 
 ### Phase C — final measurement
 Full 12-point sweep on `rtx-pro-6000`, base commit vs head, ≥3 repeats per side per point, then
@@ -250,10 +324,40 @@ Full 12-point sweep on `rtx-pro-6000`, base commit vs head, ≥3 repeats per sid
 ## 7. What may and may not change (the constraint that shapes everything)
 
 - **Kit files are every file under `scripts/benchmarks/reference/`** in either tree, **plus the row's
-  config**. A run whose head changed a kit file gets **no verdict block** — the result is void.
+  config**, plus `tests/common/equivalence/revisions.py`, `tests/common/ports.py`, `tests/common/repo.py`,
+  plus five `__init__.py` package files (`scripts/__init__.py`, `scripts/benchmarks/__init__.py`,
+  `tests/__init__.py`, `tests/common/__init__.py`, `tests/common/equivalence/__init__.py`). A head that
+  *adds* one of those counts as a changed kit file too. A run whose head changed any of them gets **no
+  verdict block** — the result is void.
 - **Everything else** — `halo/**`, `scripts/training/**`, `examples/**` — is fair game, subject to the
   equivalence checks (same rows, same losses).
+- **New knobs must be a default or a `HALO_` env var** read through `halo/env.py` (README:231). A new
+  *config key* shows in no row, because the base refuses a key no config declares.
 - Budget: 30 minutes for the judges' rerun. The command must run at least twice per side.
+
+### 7a. How the entry is actually scored — no points rubric exists
+
+The task brief I was given said "points for end-to-end speedup, uniqueness, step time, code quality, and
+the writeup". **That phrasing appears nowhere in the repo or the published Terms.** The scout verified
+this by searching the whole tree (`git grep -i "end-to-end speedup"` → 0 hits; `"uniqueness"` → one
+unrelated test file). What is verifiable:
+
+| Signal | Source | What it means for us |
+|---|---|---|
+| **`compare.py` verdict `gain`** | `judging.py` — geometric mean of per-point speedups | The primary optimization metric |
+| **Ranked per category and per GPU type** | README:130, manifest:90 | We are ranked against other `sft-step-time` submissions on the *same* GPU type — so the RTX 6000 PRO tier is a distinct leaderboard, and beating B300 entrants is not the game |
+| **"how small and modular the change is"** | README:130, AGENTS:182 | Judges score the *diff size*. A one-function change in `halo/**` beats a sprawling one. **This argues for exactly one lever, not four.** |
+| **Writeup quality** | AGENTS:193 — "the judges score a clean writeup and mark filler down" | The writeup is scored, not just required |
+| **Only White Circle's measurements count** | Terms §7.1; manifest:66-69 | Our own numbers are advisory; if they diverge from the judges', they ask us to fix it |
+| **Final standings include runs on hidden data** | Terms §7.2 | The rerun is not ours to see |
+
+**There is no numeric points rubric in the repo**, and the per-Track "Track Rules" page (which would carry
+it) is not published as a fetchable markdown URL — only `terms.md` and `competition.md` exist; the main
+competition page is JS-rendered. *Ask in Discord if the exact rubric matters to the user's target.*
+
+**Consequence for strategy:** the metric is the **geometric mean of per-point speedups across all 12
+points**, so a lever that wins big at 16k/32k but loses at 1k/2k nets out. And because modularity is scored,
+we should ship **one clean lever**, not a bundle.
 
 ## 8. Deliverables and submission checklist
 
@@ -276,9 +380,11 @@ not judged.
 
 | Risk | Mitigation |
 |---|---|
+| **Shared GPU contaminates local measurements** | The 5090 is busy with the user's ZeroFLOPs platinum run. All decision-grade measurement moves to HF Jobs `rtx-pro-6000` (exclusive + reportable). Local runs only for quick shape checks, with a before/after `nvidia-smi` guard and a second measurement of the same shape. |
 | Kit-file change voids the verdict | Only touch `halo/**` and `scripts/training/**`; the row config is off limits |
 | FA4 numerical drift breaks the loss checks | Verify against fp32 SDPA reference (≤2e-3) before submitting; FA4 is a documented beta |
 | RTX 6000 PRO tier has no B300-comparable baselines | Judge ranks per GPU type; report our own base-vs-head deltas, not absolute numbers vs B300 |
+| A partial `--points` run yields no result block | `points_missing` → no result block. The submission needs `--points all`. |
 | HF Jobs quota/cost | A single-GPU 12-point sweep is minutes of GPU time; monitor and cap |
 | GitHub App not installed → no push log → timing disputes | Install the App on both repos (page opened in the user's browser); verify before final push |
 | Deadline slips | Keep the private branch always pushed; the public fork is a single push away |
