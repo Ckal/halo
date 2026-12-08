@@ -13,6 +13,7 @@ import torch
 from transformers import AutoModel, AutoModelForCausalLM, AutoModelForImageTextToText
 from transformers.utils import is_flash_attn_2_available
 
+from halo.env import env_str
 from halo.hardware import is_blackwell_gpu, is_hopper_gpu, supports_flash_attention
 from halo.kernels.jit_cache import ensure_fa4_kernel_cache_env
 from halo.models.attention.gpt_oss_sinks import (
@@ -111,6 +112,51 @@ def preferred_flash_impl(*, allow_fa4: bool = True) -> str:
     return "flash_attention_2"
 
 
+def _is_consumer_blackwell() -> bool:
+    """Consumer Blackwell (SM120/121): the RTX 50-series and the RTX PRO 6000.
+
+    FA4's Blackwell advantage is its SM100 2-CTA backward kernel. SM120 has no such
+    kernel, so FA4 falls back to the generic one and loses to the other backends on
+    this hardware. The ``major >= 10`` test admits SM120, but the FA4 kernels it
+    selects were built for SM100 and are not the fast path here.
+    """
+    return torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 12
+
+
+def consumer_blackwell_attn_impl() -> str | None:
+    """The backend SM120 should take instead of FA4, or None to leave the default alone.
+
+    FA4's Blackwell speed comes from its SM100 2-CTA backward kernel, which SM120 (the
+    RTX 50-series and the RTX PRO 6000) does not have: SM120 runs the generic fallback
+    kernel and is the slowest of the three backends there. Measured end to end on an
+    RTX PRO 6000 Blackwell Server Edition (cc 12.0), Qwen3-4B-Instruct-2507 at the
+    ``qwen3-4b-sft-1gpu`` row's settings (Liger on, no gradient checkpointing, batch 1),
+    median of 4 steps on an exclusive GPU, tokens/s:
+
+    ==========  =========  =========  =========
+    seq         FA4        FA2        SDPA
+    ==========  =========  =========  =========
+    1 024       4 649.9    4 614.4    4 850.5
+    2 048       7 296.9    7 420.1    7 524.3
+    4 096       8 876.8    9 065.6    9 139.5
+    8 192       9 161.8    9 453.2    9 484.5
+    16 384      7 724.6    8 088.1    8 086.0
+    ==========  =========  =========  =========
+
+    FA2 is the default here: it beats FA4 by 1.7-4.7% from 2 048 tokens up (and loses
+    0.8% at 1 024), and unlike SDPA it runs the varlen kernel, so a packed row costs no
+    dense ``[L, L]`` mask. SDPA is 0.1-5.1% over FA2 and is reachable through
+    ``HALO_SM120_ATTN=sdpa``; it builds a dense mask on a packed row, so it is only
+    safe where that mask fits.
+
+    ``None`` means "no opinion", not "no change": the caller keeps whatever
+    :func:`_detect_attention_impl` chose.
+    """
+    if not _is_consumer_blackwell():
+        return None
+    return env_str("HALO_SM120_ATTN", "flash_attention_2")
+
+
 def _detect_attention_impl() -> str:
     """``sdpa`` below SM80, where no FlashAttention build runs. A broken (not absent) build warns, since nothing else
     would report the slower kernel."""
@@ -124,6 +170,29 @@ def _detect_attention_impl() -> str:
                 "move a model off it."
             )
         return "sdpa"
+    # Consumer Blackwell (SM120): FA4's speed on Blackwell comes from its SM100 2-CTA backward
+    # kernel, which SM120 does not have, so FA4 is the slowest backend on this hardware. Take the
+    # one this GPU actually prefers instead. The choice is an environment variable, so the
+    # base commit -- which does not read it -- keeps its own default and the two sides differ
+    # only in the kernel they run.
+    if preferred == "flash_attention_4" and (sm120 := consumer_blackwell_attn_impl()):
+        if is_global_main_process():
+            logger.info(
+                f"{preferred} is this GPU's flash backend by architecture, but this is consumer Blackwell "
+                f"(compute capability {torch.cuda.get_device_capability()[0]}.x), whose flash kernels lack "
+                f"the SM100 backward kernel FA4 needs to be fast. Taking {sm120} instead; set "
+                f"HALO_SM120_ATTN to choose another."
+            )
+        detected, build_note = sm120, ""
+        try:
+            flash_kernel(detected)
+            build_note = f" ({_FLASH_KERNEL_MODULES[detected][-1]} installed)"
+        except (ImportError, KeyError):
+            # ``sdpa`` is not a flash build: it has no entry in ``_FLASH_KERNEL_MODULES``.
+            detected, build_note = "flash_attention_2", f" ({_FLASH_KERNEL_MODULES['flash_attention_2'][-1]} not installed)"
+        if is_global_main_process():
+            logger.info(f"{detected} is this GPU's flash backend{build_note}; model-level checks may move a model off it.")
+        return detected
     detected, build_note = preferred, ""
     if preferred != "flash_attention_2":
         build = _FLASH_KERNEL_MODULES[preferred][-1]
