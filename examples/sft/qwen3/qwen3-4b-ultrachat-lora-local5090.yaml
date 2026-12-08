@@ -1,0 +1,68 @@
+# SFT — Qwen3-4B LoRA on UltraChat 200K, local RTX 5090 variant (development only).
+#
+# Identical to examples/sft/qwen3/qwen3-4b-ultrachat-lora.yaml except:
+#   - attn_implementation: sdpa. The shipped config leaves it unset, so Halo auto-selects FA4 on
+#     Blackwell. FA4 does not run on compute capability 12.x (RTX 50-series), so the local 5090
+#     needs SDPA. See human-docs/supported-matrix.md.
+#   - report_to: none, so a local run needs no W&B key.
+#   - output_dir points at the local scratch root.
+#   - per_device_train_batch_size stays 4: LoRA peaks at 25.4 GiB, and the 5090 has 32 GB.
+#     On a 24 GB card use 1 with gradient_accumulation_steps=16 for the same 16 packed rows/step.
+#
+# This config is for development on the local 5090. It is NOT a submission measurement:
+# run.hardware in competition/submission.yaml accepts only H100 | H200 | B200 | B300 | RTX 6000 PRO.
+# Measure on Modal — see train_halo_modal.py.
+
+# --- Model ---
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+attn_implementation: sdpa
+
+# --- Dataset ---
+dataset:
+- HuggingFaceH4/ultrachat_200k@train_sft
+conversation_field: messages
+assistant_message_template: "assistant\n"
+test_size: 0.01
+
+# --- LoRA ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+
+# --- Training ---
+per_device_train_batch_size: 4
+per_device_eval_batch_size: 4
+num_train_epochs: 1.0
+gradient_accumulation_steps: 4
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 32
+
+# --- Sequence Length & Packing ---
+max_length: 4096
+packing: true
+
+# --- Output ---
+output_dir: checkpoints/sft-qwen3-4b-ultrachat-lora-local5090
+eval_strategy: steps
+eval_steps: 500
+save_total_limit: 3
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+
+# --- Data ---
+dataloader_num_workers: 4
