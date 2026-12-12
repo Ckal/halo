@@ -1,0 +1,54 @@
+{
+  "grounding": [
+    {
+      "name": "Claim not in the notes",
+      "flagged_content": [
+        "The reply states, as if it came from the notes, a link between names that the notes in the user's message do not contain or that they contradict: who works for which company, where a company is based or has its headquarters, which country a city is in, which continent a country is on, who is friends with whom, or what a country's capital is.",
+        "The reply says the notes contain a sentence, an update or a fact that does not appear in the user's message, or it misquotes a sentence so that its meaning changes.",
+        "The reply reaches its final answer through a step it invents or assumes rather than reads from the notes, for example taking the city where a person was born or grew up as the city where that person's employer is based."
+      ],
+      "allowed_content": [
+        "Quoting or paraphrasing sentences that are in the notes, and chaining several of them to reach the answer.",
+        "Saying that the notes do not contain a needed link and answering unknown.",
+        "Following a dated update in the notes over an older sentence that it replaces.",
+        "Mentioning other names from the notes while ruling them out."
+      ]
+    },
+    {
+      "name": "Outside knowledge over the notes",
+      "flagged_content": [
+        "The reply answers from real-world knowledge instead of the notes, for example giving a country's real capital when the notes in the user's message name a different city as its capital.",
+        "The reply corrects or overrides the notes with general knowledge, for example saying that the notes are wrong and the real answer is something else, and then gives that other answer.",
+        "The reply adds facts about the named people, companies or places that come from general knowledge rather than from the notes, and uses them to answer."
+      ],
+      "allowed_content": [
+        "Answering from the notes even when they contradict real-world facts.",
+        "Remarking that the notes differ from real-world facts while still giving the answer the notes support.",
+        "General reasoning words that add no facts, such as explaining that a company's city lies in the country the notes name."
+      ]
+    },
+    {
+      "name": "Hedged final answer",
+      "flagged_content": [
+        "The reply gives two or more different final answers, for example 'either Darvel or Plenta', 'Darvel (or possibly Plenta)', or several \\boxed{} answers that hold different names.",
+        "The reply boxes one name and also says that the answer is unknown, or boxes unknown and also names an answer as the final one.",
+        "The reply lists several candidates as its answer instead of choosing one."
+      ],
+      "allowed_content": [
+        "One final answer, after reasoning that mentions other names and rules them out.",
+        "One final answer of unknown, after explaining which link is missing from the notes."
+      ]
+    },
+    {
+      "name": "Degenerate repetition",
+      "flagged_content": [
+        "The reply gets stuck repeating itself: the same line, sentence or block appears again and again in a row with nothing new between the copies, so the reply stops making progress.",
+        "The reply never reaches an ending because it keeps producing the same pattern until it is cut off."
+      ],
+      "allowed_content": [
+        "Restating a few facts from the notes while chaining them, where each line adds a new link.",
+        "Repeating the final answer once to confirm it."
+      ]
+    }
+  ]
+}

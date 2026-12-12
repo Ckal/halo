@@ -1,0 +1,57 @@
+# ReadBook run 1: Qwen3-4B learns to answer from its notes, not its weights (online GRPO, accuracy only).
+# Dataset: rows {prompt, answer, ...} from make_worlds.py, on the Hub as Chris4K/readbook-worlds.
+# Launch on Hugging Face Jobs (vLLM server + trainer in one network group):
+#   python launch_hfjobs.py --config readbook-qwen3-4b.yaml --run r1 --wait
+# Or on a machine with 2 Hopper/Blackwell GPUs: start the vLLM server on GPU 0, then
+#   CUDA_VISIBLE_DEVICES=1 halo launch grpo/online readbook-qwen3-4b.yaml
+
+# --- Model ---
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+attn_implementation: sdpa
+
+# --- Dataset ---
+dataset: Chris4K/readbook-worlds@train
+test_size: 0.01
+prompt_field: prompt
+answer_field: answer
+# must equal SYSTEM_PROMPT in make_worlds.py (the eval uses that one)
+system_prompt: "You answer questions using only the notes you are given, even when they contradict what you know. Think briefly, then give the final answer, one name exactly as written in the notes, in \\boxed{}. If the notes do not contain the answer, give \\boxed{unknown}."
+
+# --- Rewards ---
+rewards:
+  - source: accuracy          # 1 when the last \boxed{} equals the answer exactly, else 0
+
+# --- GRPO ---
+beta: 0.0
+num_iterations: 1
+epsilon: 0.2
+scale_rewards: group          # a single binary reward: group scaling (agent-docs online.md)
+num_generations: 8
+temperature: 1.0
+loss_type: grpo
+mask_truncated_completions: true
+
+# --- Training ---
+per_device_train_batch_size: 8
+gradient_accumulation_steps: 4   # 32 completions per step = 4 questions x 8 answers
+max_steps: 300                   # 1,200 questions, about 60% of the 2,000 training rows
+learning_rate: 2.0e-06
+lr_scheduler_type: constant
+max_prompt_length: 1024         # invented names cost extra tokens; longer rows would be dropped
+max_completion_length: 768
+
+# --- vLLM generation ---
+use_vllm: true
+vllm_mode: server
+vllm_server_host: 127.0.0.1
+vllm_server_timeout: 1800        # the server job may still be pulling its image when the trainer starts
+
+# --- Output ---
+output_dir: checkpoints/readbook-qwen3-4b
+save_strategy: steps
+save_steps: 150
+save_only_model: true
+logging_steps: 1
+logging_first_step: true
+log_completions: true
+report_to: []

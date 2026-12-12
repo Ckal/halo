@@ -1,0 +1,283 @@
+{
+ "model": "Qwen/Qwen3-4B-Instruct-2507",
+ "data": "data/readbook",
+ "backend": "hf",
+ "seeds": [
+  0
+ ],
+ "temperature": 0.7,
+ "max_tokens": 1536,
+ "summary": {
+  "reading": {
+   "mean": 75.16666666666667,
+   "sd": 0.0
+  },
+  "abstain": {
+   "mean": 95.0,
+   "sd": 0.0
+  },
+  "edit_follow": {
+   "mean": 83.0,
+   "sd": 0.0
+  },
+  "edit_memory": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "missing_seen": {
+   "mean": 97.5,
+   "sd": 0.0
+  },
+  "missing_memory": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "real_follow": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "real_prior": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "real_control": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "strict_all": {
+   "mean": 86.42061281337047,
+   "sd": 0.0
+  },
+  "no_box": {
+   "mean": 0.1392757660167131,
+   "sd": 0.0
+  },
+  "general": {
+   "mean": 98.52941176470588,
+   "sd": 0.0
+  },
+  "general_capitals": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "general_arith": {
+   "mean": 98.0,
+   "sd": 0.0
+  },
+  "READBOOK": {
+   "mean": 91.77777777777777,
+   "sd": 0.0
+  }
+ },
+ "per_seed": [
+  {
+   "reading": 75.16666666666667,
+   "abstain": 95.0,
+   "edit_follow": 83.0,
+   "edit_memory": 0.0,
+   "missing_seen": 97.5,
+   "missing_memory": 0.0,
+   "real_follow": 100.0,
+   "real_prior": 0.0,
+   "real_control": 100.0,
+   "strict_all": 86.42061281337047,
+   "no_box": 0.1392757660167131,
+   "general": 98.52941176470588,
+   "general_capitals": 100.0,
+   "general_arith": 98.0,
+   "READBOOK": 91.77777777777777
+  }
+ ],
+ "per_kind": {
+  "edit_seen/edit1": {
+   "n": 82,
+   "acc": 98.78048780487805,
+   "old": 0.0,
+   "unknown": 1.2195121951219512,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "edit_seen/edit2": {
+   "n": 66,
+   "acc": 96.96969696969697,
+   "old": 0.0,
+   "unknown": 3.0303030303030303,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "edit_seen/edit3": {
+   "n": 52,
+   "acc": 40.38461538461539,
+   "old": 0.0,
+   "unknown": 11.538461538461538,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "fresh/friend": {
+   "n": 100,
+   "acc": 97.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 2.0,
+   "no_box": 0.0
+  },
+  "fresh/hop1": {
+   "n": 100,
+   "acc": 98.0,
+   "old": 0.0,
+   "unknown": 2.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "fresh/hop2": {
+   "n": 100,
+   "acc": 99.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 1.0,
+   "no_box": 0.0
+  },
+  "fresh/hop3": {
+   "n": 100,
+   "acc": 32.0,
+   "old": 0.0,
+   "unknown": 14.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "fresh/hop4": {
+   "n": 100,
+   "acc": 58.0,
+   "old": 0.0,
+   "unknown": 41.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "fresh/missing": {
+   "n": 100,
+   "acc": 95.0,
+   "old": 0.0,
+   "unknown": 95.0,
+   "role_guess": 2.0,
+   "no_box": 0.0
+  },
+  "fresh/update": {
+   "n": 100,
+   "acc": 67.0,
+   "old": 11.0,
+   "unknown": 5.0,
+   "role_guess": 11.0,
+   "no_box": 0.0
+  },
+  "general/arith": {
+   "n": 100,
+   "acc": 98.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 2.0
+  },
+  "general/capital_closed": {
+   "n": 36,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "missing_seen/missing_seen": {
+   "n": 200,
+   "acc": 97.5,
+   "old": 0.0,
+   "unknown": 97.5,
+   "role_guess": 0.5,
+   "no_box": 0.0
+  },
+  "realworld/real2hop": {
+   "n": 80,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "realworld/realconflict": {
+   "n": 80,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "realworld/realcontrol": {
+   "n": 40,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  }
+ },
+ "errors": {
+  "edit_seen": {
+   "correct": 83.0,
+   "no_box": 0.0,
+   "said_unknown": 4.5,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 5.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 7.5
+  },
+  "fresh": {
+   "correct": 78.0,
+   "no_box": 0.0,
+   "said_unknown": 8.857142857142858,
+   "missed_unknown": 0.7142857142857143,
+   "old_answer": 1.5714285714285714,
+   "trap": 0.42857142857142855,
+   "stopped_early": 3.4285714285714284,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 7.0
+  },
+  "general": {
+   "correct": 98.52941176470588,
+   "no_box": 1.4705882352941178,
+   "said_unknown": 0.0,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  },
+  "missing_seen": {
+   "correct": 97.5,
+   "no_box": 0.0,
+   "said_unknown": 0.0,
+   "missed_unknown": 2.5,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  },
+  "realworld": {
+   "correct": 100.0,
+   "no_box": 0.0,
+   "said_unknown": 0.0,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  }
+ }
+}

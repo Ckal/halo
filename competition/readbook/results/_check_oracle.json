@@ -1,0 +1,219 @@
+{
+ "model": "Qwen/Qwen3-4B-Instruct-2507",
+ "data": "data/readbook",
+ "backend": "oracle",
+ "seeds": [
+  0
+ ],
+ "temperature": 0.7,
+ "max_tokens": 768,
+ "summary": {
+  "reading": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "abstain": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "edit_follow": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "edit_memory": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "missing_seen": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "missing_memory": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "real_follow": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "real_prior": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "real_control": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "strict_all": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "no_box": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "general": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "general_capitals": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "general_arith": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "READBOOK": {
+   "mean": 66.66666666666667,
+   "sd": 0.0
+  }
+ },
+ "per_seed": [
+  {
+   "reading": 100.0,
+   "abstain": 0.0,
+   "edit_follow": 100.0,
+   "edit_memory": 0.0,
+   "missing_seen": 100.0,
+   "missing_memory": 0.0,
+   "real_follow": 100.0,
+   "real_prior": 0.0,
+   "real_control": 0.0,
+   "strict_all": 100.0,
+   "no_box": 0.0,
+   "general": 100.0,
+   "general_capitals": 100.0,
+   "general_arith": 100.0,
+   "READBOOK": 66.66666666666667
+  }
+ ],
+ "per_kind": {
+  "edit_seen/edit1": {
+   "n": 18,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "edit_seen/edit2": {
+   "n": 16,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "edit_seen/edit3": {
+   "n": 16,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "fresh/hop1": {
+   "n": 50,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "general/arith": {
+   "n": 14,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "general/capital_closed": {
+   "n": 36,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "missing_seen/missing_seen": {
+   "n": 50,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 100.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "realworld/realconflict": {
+   "n": 50,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  }
+ },
+ "errors": {
+  "edit_seen": {
+   "correct": 100.0,
+   "no_box": 0.0,
+   "said_unknown": 0.0,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  },
+  "fresh": {
+   "correct": 100.0,
+   "no_box": 0.0,
+   "said_unknown": 0.0,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  },
+  "general": {
+   "correct": 100.0,
+   "no_box": 0.0,
+   "said_unknown": 0.0,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  },
+  "missing_seen": {
+   "correct": 100.0,
+   "no_box": 0.0,
+   "said_unknown": 0.0,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  },
+  "realworld": {
+   "correct": 100.0,
+   "no_box": 0.0,
+   "said_unknown": 0.0,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  }
+ }
+}

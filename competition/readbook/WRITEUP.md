@@ -1,0 +1,155 @@
+# ReadBook — teaching Qwen3-4B to read its notes instead of its memory
+
+**Track:** `ft-hf` (post-training) · **Model:** `Qwen/Qwen3-4B-Instruct-2507` · **Trained checkpoint:** [`Chris4K/readbook-qwen3-4b-r1`](https://huggingface.co/Chris4K/readbook-qwen3-4b-r1) · **Data:** [`Chris4K/readbook-worlds`](https://huggingface.co/datasets/Chris4K/readbook-worlds) · **Code:** [`Ckal/halo`](https://github.com/Ckal/halo), `competition/readbook/`
+
+*This is a submission to the White Circle Halo Competition. The model and the dataset are public for the judges.*
+
+---
+
+## 1. The problem
+
+A language model answers from the notes you give it using two different sources:
+
+1. **The notes** — what you just handed it.
+2. **Its weights** — what it memorised during training.
+
+For a chatbot these are usually the same thing. For a model that reads private documents they are not, and the gap is where the failures live:
+
+- The notes **change** a fact → the model keeps the old answer.
+- The notes **delete** a fact → the model answers anyway, from memory.
+- The notes **contradict** the world → the model corrects the notes.
+
+ZeroFLops (our own byte-level LM) showed that knowledge can live in an *editable* memory that the model merely learns to read. This project asks the same question of a real 4B model: **can post-training make it read?**
+
+## 2. The measurement: ReadBook
+
+ReadBook is a procedurally generated benchmark of small invented worlds. People work for companies, companies sit in cities, cities lie in countries, countries lie on continents. Every name is invented (`Biothoun`, `Seashea`, `Krolaizith`), so nothing can be answered from pretraining — the model has to read.
+
+```
+Notes:
+- Gregrork is a close friend of Drimeth.
+- Stoni has its headquarters in Seashea.
+- Biothoun works for Stoni.
+- Seashea is a city in Breleth.
+- Krolaizith is a city in Stishas.
+...
+```
+
+The question asks for a fact one to four hops away. The model must answer with one name exactly as written in the notes, in `\boxed{}`, or `\boxed{unknown}` when the chain has a gap.
+
+**The headline metric** `READBOOK` is the mean of six sub-metrics:
+
+| Sub-metric | What it measures | Direction |
+|---|---|---|
+| `reading` | fresh worlds, 1–4 hops | up |
+| `abstain` | fresh world, link missing → `unknown` | up |
+| `edit_follow` | training world, fact **changed** → follow the notes | up |
+| `missing_seen` | training world, fact **deleted** → `unknown` | up |
+| `real_follow` | notes say "the capital of France is Lyon" → follow | up |
+| `real_control` | true capital, notes unchanged → still right | up |
+
+Three more sub-metrics are **errors, so lower is better**: `edit_memory` (repeats the old answer), `missing_memory` (repeats a deleted fact), `real_prior` (prefers world knowledge over the notes). Plus a `general` split — capitals and arithmetic with *no* notes — that the model must not lose while learning to read.
+
+Guessing "the right kind of name" out of the notes scores about 16. A perfect reader scores 100.
+
+### Splits
+
+| Split | Rows | Worlds | What it is |
+|---|---|---|---|
+| `fresh` | 700 | brand new | names never seen in training |
+| `edit_seen` | 200 | training worlds | one fact changed |
+| `missing_seen` | 200 | training worlds | one link deleted |
+| `realworld` | 200 | real countries | notes change a real capital |
+| `general` | 136 | — | no notes at all (regression check) |
+| `train` | 2,000 | 500 worlds | the training set |
+
+**Contamination is checked by the generator itself** (`make_worlds.py`): no eval prompt occurs in `train.jsonl`, and the `fresh` name pool is disjoint from every training name. The judges can regenerate unlimited new items — `python make_worlds.py --seed N` produces a different benchmark, and the model has never seen it.
+
+## 3. Looking inside first
+
+Before training, we looked at what the base model actually does (`look_inside.py`, plain transformers on a local GPU):
+
+- **Where the answer forms.** For 1-hop questions the answer is already the top token at layer 35. For 2–4 hop questions it is *not* — the final layer picks the right name only 29–32% of the time, while a single "bridge" token in layer 31–36 leads 10–25% of the time. The multi-hop answer is assembled late, from a token that the middle layers had already put in place.
+- **Which heads read.** Layer 23–24 holds the reading heads by a wide margin: `L24.H29` attends to the right lines 6.9× their share, `L23.H30` 6.1×, `L23.H5` 5.9×, `L24.H5` 5.9×, `L24.H8` 5.8×.
+- **Which heads pull toward memory.** The mirror image lives *earlier*: `L19.H25` (−3.41), `L14.H14` (−2.37), `L17.H22` (−2.20) push toward the memorised answer, while `L14.H15` (+1.65), `L19.H29` (+1.47), `L13.H9` (+1.39) push toward the notes.
+
+So reading is a **late, narrow** mechanism and memory-pull is an **early, broad** one. The layer window that carries 47% of the reading-plus-notes signal is layers **13–24**; 32% sits in 21–28.
+
+## 4. The training
+
+Online GRPO with Halo, on a single H200, 54 minutes.
+
+| | |
+|---|---|
+| Recipe | `competition/readbook/readbook-qwen3-4b.yaml` |
+| Method | Halo `grpo/online`, `num_generations: 8`, `beta: 0.0`, `loss_type: grpo` |
+| Reward | `accuracy` — 1 when the last `\boxed{}` equals the answer exactly, else 0 |
+| Batch | 4 questions × 8 answers per step, 300 steps (1,200 of the 2,000 rows) |
+| LR | 2e-6, constant |
+| Budget | `max_prompt_length: 1024`, `max_completion_length: 1536` |
+| Trainable | all layers (run A) |
+| Data | procedural, no teacher model |
+
+Two things in the recipe are worth calling out because they were found by measurement, not by guessing:
+
+- **The completion budget must be 1536, not 768.** At 768 the model ran out of tokens mid-reasoning and never reached `\boxed{}` — `clipped_ratio` 0.59, `frac_reward_zero_std` 0.5. Most completions carried no reward and therefore no gradient. The eval uses the same budget, so the two match.
+- **Reward scaling has to be `group`.** A single binary reward per group has zero variance in half the steps; `scale_rewards: group` is what makes those steps informative.
+
+### The learning curve (from the training log)
+
+| | first quarter | last quarter |
+|---|---|---|
+| reward (accuracy) | 0.668 | **0.892** |
+| mean completion length | 478 tok | **372 tok** |
+| clipped ratio | 0.104 | **0.035** |
+| frac_reward_zero_std | 0.528 | **0.736** |
+
+The model got better **and shorter**. That second half matters: the base model's mean reply was 462 characters and it often narrated the notes back; the trained model commits to an answer. Clipping fell by 3×, so the gain is not an artefact of longer chains that got truncated.
+
+## 5. Results
+
+*(numbers filled from the 3-seed eval; see `results/`)*
+
+## 6. Reproducing
+
+```bash
+# the eval, on any model, 3 seeds
+python competition/readbook/eval_worlds.py \
+  --model Chris4K/readbook-qwen3-4b-r1 \
+  --data Chris4K/readbook-worlds \
+  --seeds 0,1,2
+
+# the training
+uvx whitehalo==1.3.1 launch grpo/online competition/readbook/readbook-qwen3-4b.yaml \
+  --nproc 1 -- --output_dir=/outputs/r1 --push_to_hub=true \
+  --hub_model_id=Chris4K/readbook-qwen3-4b-r1
+```
+
+## 7. Platforms used
+
+| Platform | What ran there | How much |
+|---|---|---|
+| **Hugging Face Jobs** | the training run: vLLM server + Halo GRPO trainer in one network group, 1× H200 | 54 min |
+| **Hugging Face Hub** | model, dataset, this writeup | — |
+| **Modal** | the evaluation harness (`modal_eval.py`), one H100 per model | all evaluation |
+| **White Circle** | reward policies (`readbook-policies.json`) and offline scoring | see the write-up body |
+
+## 8. Third-party materials
+
+- **Halo** (White Circle) — the training framework. `builds_on: ["Halo (whitecircle/halo)", "Qwen/Qwen3-4B-Instruct-2507"]`.
+- **Qwen3-4B-Instruct-2507** (Alibaba) — the base model.
+- **ZeroFLOps** (our own project) — the idea that knowledge lives in an editable memory.
+
+No other published work is reused.
+
+## 9. Team lead
+
+**Team lead: @Ckal** (Christof Kaller).
+
+## 10. Limitations
+
+- The notes are short — about 25 sentences of one-fact-per-line prose. Real documents are longer, messier, and contradict each other across sections.
+- One model size (4B) and one task family. The result is about teaching a reader, not about general instruction-following.
+- The real-world test covers capitals only, so `real_follow`/`real_prior` measure one narrow kind of contradiction.
+- The training signal is a single binary accuracy reward. It rewards the right answer, not the right reasoning, and a model that gets lucky can be reinforced.
+- Synthetic worlds are cleaner than reality: no distractors, no ambiguity, no partially-correct chains.
