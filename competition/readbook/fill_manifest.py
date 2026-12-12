@@ -21,7 +21,14 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent.parent  # competition/readbook/ -> competition/ -> repo root
+# The manifest lives in the Halo checkout (halo-private/competition/submission.yaml),
+# not next to this kit: the kit is copied into that checkout as competition/readbook/.
+# Find it by walking up from the kit until a competition/submission.yaml shows up.
+REPO = None
+for cand in [HERE.parent.parent, *HERE.parents]:
+    if (cand / "competition" / "submission.yaml").exists():
+        REPO = cand
+        break
 HARDWARE = {"H100", "H200", "B200", "B300", "RTX 6000 PRO"}
 
 UP = ["reading", "abstain", "edit_follow", "missing_seen", "real_follow", "real_control"]
@@ -51,16 +58,40 @@ def num(x):
     return f"{x:.4f}".rstrip("0").rstrip(".")
 
 
-def set_key(text, key, value):
-    """Replace `key: <old>` at the top level of the YAML block, keeping the comment after it."""
+def set_key(text, key, value, section=None):
+    """Replace `key: <old>` in the YAML, keeping the comment that follows it.
+
+    `section` names the parent block (e.g. "result"): the key is then only
+    replaced inside that block, so `command` in `run` is not confused with
+    `command` in `finetune`.
+    """
+    if section:
+        # find the block, then the key inside it
+        start = re.search(rf"^{re.escape(section)}:\s*$", text, re.M)
+        if not start:
+            raise SystemExit(f"section not found: {section}")
+        rest = text[start.end():]
+        nxt = re.search(r"^[a-z_]+:\s*", rest, re.M)
+        body = rest[:nxt.start()] if nxt else rest
+        tail = rest[nxt.start():] if nxt else ""
+        # keys inside a block are indented: match them at any indentation
+        pat = re.compile(rf"^(\s+{re.escape(key)}:\s*)(.*)$", re.M)
+
+        def repl(m):
+            cm = re.search(r"(\s+#.*)$", m.group(2))
+            comment = cm.group(1) if cm else ""
+            return f"{m.group(1)}{value}{comment}"
+
+        body, n = pat.subn(repl, body, count=1)
+        if n != 1:
+            raise SystemExit(f"key not found in {section}: {key}")
+        return text[:start.end()] + body + tail
+
     pat = re.compile(rf"^({re.escape(key)}:\s*)(.*)$", re.M)
 
     def repl(m):
-        rest = m.group(2)
-        comment = ""
-        cm = re.search(r"(\s+#.*)$", rest)
-        if cm:
-            comment = cm.group(1)
+        cm = re.search(r"(\s+#.*)$", m.group(2))
+        comment = cm.group(1) if cm else ""
         return f"{m.group(1)}{value}{comment}"
 
     new, n = pat.subn(repl, text, count=1)
@@ -73,7 +104,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True)
     ap.add_argument("--value", required=True)
-    ap.add_argument("--out", default=str(REPO / "competition" / "submission.yaml"))
+    ap.add_argument("--out", default="",
+                    help="manifest to write (default: the competition/submission.yaml of the Halo checkout)")
     ap.add_argument("--hardware", default="H200")
     ap.add_argument("--minutes", type=int, default=None)
     ap.add_argument("--check", action="store_true", help="only validate the given files")
@@ -98,30 +130,46 @@ def main():
     if args.check:
         return
 
-    text = Path(args.out).read_text(encoding="utf-8")
+    out = args.out
+    if not out:
+        if REPO is None:
+            raise SystemExit("could not find competition/submission.yaml above this kit; pass --out")
+        out = str(REPO / "competition" / "submission.yaml")
+    text = Path(out).read_text(encoding="utf-8")
     text = set_key(text, "track", '"ft-hf"')
     text = set_key(text, "title",
                    '"ReadBook: GRPO teaches Qwen3-4B to answer from its notes, follow edits and abstain, not recall"')
-    text = set_key(text, "result.metric", '"READBOOK"')
-    text = set_key(text, "result.unit", '"percent"')
-    text = set_key(text, "result.baseline", num(base["READBOOK"]))
-    text = set_key(text, "result.value", num(val["READBOOK"]))
-    text = set_key(text, "result.repeats", str(len(seeds_b)))
-    text = set_key(text, "result.seed", str(seeds_b[0]))
-    text = set_key(text, "result.conditions",
+    text = set_key(text, "metric", '"READBOOK"', section="result")
+    text = set_key(text, "unit", '"percent"', section="result")
+    text = set_key(text, "baseline", num(base["READBOOK"]), section="result")
+    text = set_key(text, "value", num(val["READBOOK"]), section="result")
+    text = set_key(text, "repeats", str(len(seeds_b)), section="result")
+    text = set_key(text, "seed", str(seeds_b[0]), section="result")
+    text = set_key(text, "conditions",
                    f'"temperature {vd.get("temperature")}, top_p 0.95, max_tokens {vd.get("max_tokens")}, '
-                   f'{bd.get("backend")} backend, 1,436 eval rows, seeds {",".join(map(str, seeds_b))}"')
-    text = set_key(text, "run.hardware", f'"{args.hardware}"')
-    text = set_key(text, "finetune.checkpoint", '"Chris4K/readbook-qwen3-4b-r1"')
-    text = set_key(text, "finetune.dataset", '"Chris4K/readbook-worlds"')
-    text = set_key(text, "finetune.eval_data", '"Chris4K/readbook-worlds"')
+                   f'{bd.get("backend")} backend, 1,436 eval rows, seeds {",".join(map(str, seeds_b))}"',
+                   section="result")
+    text = set_key(text, "hardware", f'"{args.hardware}"', section="run")
+    text = set_key(text, "checkpoint", '"Chris4K/readbook-qwen3-4b-r1"', section="finetune")
+    text = set_key(text, "dataset", '"Chris4K/readbook-worlds"', section="finetune")
+    text = set_key(text, "eval_data", '"Chris4K/readbook-worlds"', section="finetune")
     text = set_key(text, "extra", '{model: "Qwen/Qwen3-4B-Instruct-2507"}')
 
-    # points: a YAML list of flow mappings
+    # points: a YAML list of flow mappings, inside the result block
     lines = []
     for label, key in POINTS:
         lines.append(f'    - {{label: "{label}", baseline: {num(base[key])}, value: {num(val[key])}}}')
-    text = re.sub(r"^  points: \[\].*$", "  points:\n" + "\n".join(lines), text, flags=re.M)
+    start = re.search(r"^result:\s*$", text, re.M)
+    if not start:
+        raise SystemExit("result block not found")
+    rest = text[start.end():]
+    nxt = re.search(r"^[a-z_]+:\s*", rest, re.M)
+    body = rest[:nxt.start()] if nxt else rest
+    tail = rest[nxt.start():] if nxt else ""
+    body, n = re.subn(r"^  points: \[\].*$", "  points:\n" + "\n".join(lines), body, flags=re.M)
+    if n != 1:
+        raise SystemExit("points line not found in result block")
+    text = text[:start.end()] + body + tail
 
     Path(args.out).write_text(text, encoding="utf-8")
     print(f"\nwrote {args.out}")
