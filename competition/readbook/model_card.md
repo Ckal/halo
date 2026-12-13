@@ -79,6 +79,35 @@ cd competition/readbook && python eval_worlds.py \
   --seeds 0,1,2
 ```
 
+### Results
+
+Both sides were measured with the same harness, the same data, the same settings
+(temperature 0.7, `max_tokens` 1536) and the same 3 seeds (0, 1, 2), over 1,436 eval rows
+across 5 splits.
+
+| metric | base (Qwen3-4B-Instruct-2507) | r1 (this model) | delta |
+|---|---|---|---|
+| `READBOOK` | 91.7 ± 0.0 | **97.0 ± 0.3** | +5.3 |
+| `reading` (fresh worlds, 1–4 hops) | 74.1 ± 1.0 | **91.6 ± 0.2** | +17.5 |
+| `abstain` (missing link → `unknown`) | 96.0 ± 1.0 | **98.3 ± 1.2** | +2.3 |
+| `edit_follow` (changed fact, notes win) | 83.2 ± 0.3 | **96.0 ± 0.5** | +12.8 |
+| `missing_seen` (deleted fact → `unknown`) | 97.2 ± 0.3 | **97.8 ± 1.0** | +0.7 |
+| `real_follow` (notes change a real capital) | 100.0 ± 0.0 | 98.3 ± 1.6 | -1.7 |
+| `real_control` (true capital, no notes) | 100.0 ± 0.0 | 100.0 ± 0.0 | +0.0 |
+| `edit_memory` (lower is better) | 0.0 ± 0.0 | 0.0 ± 0.0 | +0.0 |
+| `missing_memory` (lower is better) | 0.0 ± 0.0 | 0.2 ± 0.3 | +0.2 |
+| `real_prior` (lower is better) | 0.0 ± 0.0 | 0.2 ± 0.4 | +0.2 |
+| `general` (no notes at all) | 99.3 ± 0.7 | **99.8 ± 0.4** | +0.5 |
+| `no_box` (lower is better) | 0.1 ± 0.1 | 0.4 ± 0.1 | +0.3 |
+
+In error terms: mistakes on the headline metric fell from 8.3% to 3.0%, 64% fewer. The
+trained model answers 3- and 4-hop chains far better than the base model, which is what the
+gain is made of. Two things moved the wrong way, both small and both stated above:
+`missing_memory` and `real_prior` each went up by one row in one seed of three, and
+`no_box` rose because this model reasons at length — its mean reply is 1,681 characters
+against the base model's 462, so a few replies run past the 1,536-token evaluation cap
+without emitting an answer.
+
 The full write-up, the results and the inside-the-model analysis are on the
 [ReadBook Space](https://chris4k-readbook.static.hf.space/).
 
