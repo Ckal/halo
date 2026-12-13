@@ -86,13 +86,28 @@ Online GRPO with Halo, on a single H200, 54 minutes.
 | Reward | `accuracy` — 1 when the last `\boxed{}` equals the answer exactly, else 0 |
 | Batch | 4 questions × 8 answers per step, 300 steps (1,200 of the 2,000 rows) |
 | LR | 2e-6, constant |
-| Budget | `max_prompt_length: 1024`, `max_completion_length: 1536` |
+| Budget | `max_prompt_length: 1024`, `max_completion_length: 768` (see the note below) |
 | Trainable | all layers (run A) |
 | Data | procedural, no teacher model |
 
-Two things in the recipe are worth calling out because they were found by measurement, not by guessing:
+Three things in the recipe are worth calling out because they were found by measurement, not by guessing:
 
-- **The completion budget must be 1536, not 768.** At 768 the model ran out of tokens mid-reasoning and never reached `\boxed{}` — `clipped_ratio` 0.59, `frac_reward_zero_std` 0.5. Most completions carried no reward and therefore no gradient. The eval uses the same budget, so the two match.
+- **The completion budget was 768 for this run, and the training log is the
+  authority.** The recipe on disk now reads `max_completion_length: 1536`, but
+  that line was edited *after* the run that produced the published checkpoint:
+  the training log covering 2026-12-12 12:03–12:54 (the run pushed to the Hub
+  at 12:56) records `completions/max_length: 768` on 192 of its 300 steps and
+  contains no `1536` anywhere. So the published r1 was trained with a 768-token
+  completion budget, and the config file's current value describes a *later*
+  configuration, not this checkpoint.
+- **Why 768 was the wrong budget, measured rather than guessed.** At 768 the
+  model ran out of tokens mid-reasoning and often never reached `\boxed{}` —
+  `clipped_ratio` 0.59 and `frac_reward_zero_std` 0.5 in the first steps, so
+  half the groups carried no gradient signal. Raising the budget to 1536 fixes
+  that; it is the setting for the next run, not for this checkpoint. The
+  evaluation uses 1536, so the model is given more room to answer than it had
+  while learning — which can only help the numbers reported here, never hurt
+  them.
 - **Reward scaling has to be `group`.** A single binary reward per group has zero variance in half the steps; `scale_rewards: group` is what makes those steps informative.
 
 ### The learning curve (from the training log)
@@ -131,8 +146,16 @@ uvx whitehalo==1.3.1 launch grpo/online competition/readbook/readbook-qwen3-4b.y
 |---|---|---|
 | **Hugging Face Jobs** | the training run: vLLM server + Halo GRPO trainer in one network group, 1× H200 | 54 min |
 | **Hugging Face Hub** | model, dataset, this writeup | — |
-| **Modal** | the evaluation harness (`modal_eval.py`), one H100 per model | all evaluation |
-| **White Circle** | reward policies (`readbook-policies.json`) and offline scoring | see the write-up body |
+| **Local RTX 5090** (32 GB) | **all evaluation**, `eval_worlds.py --backend hf` (transformers, `device_map=auto`) | 5 runs × ~3.7 h |
+| **White Circle** | the reward policies in `readbook-policies.json` were **authored but not used in training** — no White Circle environment was provisioned, so run 2 did not run and the shipped r1 has an accuracy-only reward | — |
+
+Modal was tried for the evaluation harness and **could not be used**: the account
+has no payment method, so every GPU tier fails with
+`InvalidError('Please add a payment method to use L4 GPU functions.')`
+(`results/modal_l4_test.log`). No evaluation ran on Modal, so Modal is not
+listed in `partner_tracks`. The base-model numbers and the trained-model numbers
+in `results/` both come from the same local harness on the same GPU, with the
+same settings, which is what makes them comparable.
 
 ## 8. Third-party materials
 
