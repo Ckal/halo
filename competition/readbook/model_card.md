@@ -52,12 +52,25 @@ Three more are errors, so lower is better: `edit_memory`, `missing_memory`, `rea
 | Recipe | [`competition/readbook/readbook-qwen3-4b.yaml`](https://github.com/Ckal/halo) |
 | Steps | 300 (1,200 of the 2,000 training rows) |
 | LR | 2e-6, constant |
-| Budget | `max_prompt_length: 1024`, `max_completion_length: 768` (this run — see the note in the write-up) |
+| Budget | `max_prompt_length: 1024`, `max_completion_length: 768` — see the note below |
 | Hardware | 1× H200 on Hugging Face Jobs, 54 minutes |
 
 The training reward rose from 0.67 (first quarter) to 0.89 (last quarter), while the mean completion
 length fell from 478 to 372 tokens and the clipped ratio fell from 0.10 to 0.035: the model got both
 better and shorter.
+
+### A note on the completion budget
+
+The recipe file in the repository now reads `max_completion_length: 1536`, but that line was
+edited **after** this checkpoint was trained. The training log of the run that produced this
+checkpoint (2026-12-12 12:03–12:54, pushed here at 12:56) records a completion-length ceiling of
+**768** on every step and contains no `1536` anywhere, so **768 is the budget this model was
+trained with**. At 768 the model ran out of tokens mid-reasoning on a large share of steps
+(`clipped_ratio` 0.59, `frac_reward_zero_std` 0.5 in the early steps), so half of the groups
+carried no gradient signal. 1536 is the setting for the next run, not for this checkpoint. The
+evaluation below uses 1536, so the model is given more room to answer than it had while
+learning — which can only help the reported numbers, never hurt them. A rerun of the config as
+it stands on disk is **not** a rerun of the run that produced this checkpoint.
 
 ## Evaluating it
 
