@@ -52,30 +52,28 @@ Three more are errors, so lower is better: `edit_memory`, `missing_memory`, `rea
 | Recipe | [`competition/readbook/readbook-qwen3-4b.yaml`](https://github.com/Ckal/halo) |
 | Steps | 300 (1,200 of the 2,000 training rows) |
 | LR | 2e-6, constant |
-| Budget | `max_prompt_length: 1024`, `max_completion_length: 768` — see the note below |
+| Budget | `max_prompt_length: 1024`, `max_completion_length: 768` (trained) |
 | Hardware | 1× H200 on Hugging Face Jobs, 54 minutes |
 
-The training reward rose from 0.67 (first quarter) to 0.89 (last quarter), while the mean completion
-length fell from 478 to 372 tokens and the clipped ratio fell from 0.10 to 0.035: the model got both
-better and shorter.
+The training reward rose from 0.64 (first quarter) to 0.88 (last quarter), while the mean completion
+length fell from 421 to 365 tokens and the clipped ratio fell from 0.224 to 0.033: the model got
+both better and shorter.
 
 ### A note on the completion budget
 
-The recipe file in the repository now reads `max_completion_length: 1536`, but that line was
-edited **after** this checkpoint was trained. The training log of the run that produced this
-checkpoint (2026-12-12 12:03–12:54, pushed here at 12:56) records a completion-length ceiling of
-**768** on every step and contains no `1536` anywhere, so **768 is the budget this model was
-trained with**. At 768 the model ran out of tokens mid-reasoning on a large share of steps
-(`clipped_ratio` 0.59, `frac_reward_zero_std` 0.5 in the early steps), so half of the groups
-carried no gradient signal. 1536 is the setting for the next run, not for this checkpoint. The
-evaluation below uses 1536, so the model is given more room to answer than it had while
-learning — which can only help the reported numbers, never hurt them. A rerun of the config as
-it stands on disk is **not** a rerun of the run that produced this checkpoint.
+The recipe file in the repository reads `max_completion_length: 768`, and the training log of the
+run that produced this checkpoint (2026-12-12 12:03–12:54, pushed here at 12:56) records a
+completion-length ceiling of **768** on 192 of its 300 steps and contains no `1536` anywhere, so
+**768 is the budget this model was trained with** — the recipe and the run agree. At 768 the model
+ran out of tokens mid-reasoning on a fair share of steps (`clipped_ratio` averaged 0.22 over the
+first quarter of training, `frac_reward_zero_std` 0.60), so many groups carried no gradient
+signal. The evaluation below uses 1536, so the model is given more room to answer than it had
+while learning — which can only help the reported numbers, never hurt them.
 
 ## Evaluating it
 
 ```bash
-python competition/readbook/eval_worlds.py \
+cd competition/readbook && python eval_worlds.py \
   --model Chris4K/readbook-qwen3-4b-r1 \
   --data Chris4K/readbook-worlds \
   --seeds 0,1,2

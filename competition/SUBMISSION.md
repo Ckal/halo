@@ -28,9 +28,9 @@ procedurally generated, so no teacher model is involved. The change lives in Hal
 `grpo/online` recipe (`competition/readbook/readbook-qwen3-4b.yaml`) plus the data
 generator and the evaluation harness that come with it. Two settings came out of
 measurement rather than guesswork: `scale_rewards: group`, and a completion budget of
-768 tokens — the run this submission ships was trained at 768, where a large share of
-completions ran out of budget before reaching `\boxed{}`; the recipe was raised to 1536
-afterwards for the next run.
+768 tokens — the run this submission ships was trained at 768, where roughly a sixth of
+completions ran out of budget before reaching `\boxed{}` in the first quarter of training.
+The evaluation uses 1536, so the model is given more room to answer than it had while learning.
 
 ## Result
 
@@ -45,8 +45,9 @@ each over the same 3 seeds with the same harness, data and settings. -->
 - Change: +5.28
 
 Per measured point, from `result.points`: every sub-score and its delta, including the
-three error rates (`edit_memory`, `missing_memory`, `real_prior`), which are lower-is-better
-and must not rise.
+three error rates (`edit_memory`, `missing_memory`, `real_prior`), which are lower-is-better.
+Over the 3 seeds `edit_memory` stayed at 0.0; `missing_memory` and `real_prior` moved from
+0.0 to 0.2 — one row each, in one seed of three.
 
 Conditions that fix the measurement: `eval_worlds.py --backend hf`, temperature 0.7,
 top_p 0.95, max_tokens 1536, 1,436 eval rows over 5 splits (fresh, edit_seen,
@@ -59,15 +60,16 @@ one RTX 5090 (32 GB).
 
 ```bash
 # the training (this is run.command in submission.yaml)
-python launch_hfjobs.py --config readbook-qwen3-4b.yaml --run r1 --wait
+cd competition/readbook && python launch_hfjobs.py --config readbook-qwen3-4b.yaml --run r1 --wait
 
 # the evaluation (this is finetune.eval_command in submission.yaml)
-python eval_worlds.py --model MODEL --data Chris4K/readbook-worlds \
+cd competition/readbook && python eval_worlds.py --model MODEL --data Chris4K/readbook-worlds \
   --backend hf --seeds 0,1,2 --max_tokens 1536 --hf_batch 16
 ```
 
-The training needs 1 GPU on Hugging Face Jobs (`h200`, 54 minutes). The evaluation
-needs one 32 GB GPU and takes about 3.7 hours per model-seed on an RTX 5090.
+The training needs 1 GPU on Hugging Face Jobs (`h200`, 54 minutes). The evaluation needs one
+32 GB GPU on an RTX 5090: the six runs took between 0.3 and 5.4 hours each (the trained model
+was slower than the base model, at roughly 3-5.5 hours against 0.3-1.4 hours).
 
 ## What it builds on
 
@@ -83,10 +85,10 @@ The notes are short — about 25 sentences of one-fact-per-line prose. Real docu
 longer, messier, and contradict each other across sections. One model size (4B) and one
 task family. The real-world test covers capitals only. The training signal is a single
 binary accuracy reward, so it rewards the right answer rather than the right reasoning.
-The shipped checkpoint was trained with a 768-token completion budget, so rerunning the
-recipe as it stands now (1536) is not a rerun of the run that produced this checkpoint.
-The evaluation ran on a consumer RTX 5090, not on the H200 used for training, and the
-White Circle policy reward was never exercised.
+The shipped checkpoint was trained with a 768-token completion budget — the budget this
+recipe specifies — while the evaluation uses 1536, so the model is given more room to answer
+than it had while learning. The evaluation ran on a consumer RTX 5090, not on the H200 used
+for training, and the White Circle policy reward was never exercised.
 
 ## Acknowledgment
 

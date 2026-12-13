@@ -34,7 +34,7 @@ partner_tracks: []
 title: "ReadBook: GRPO teaches Qwen3-4B to answer from its notes, follow edits and abstain, not recall"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "Online GRPO with Halo on procedurally generated fictional worlds. Each question comes with notes; the model must chain 1-4 facts, follow dated updates, and answer unknown when a link is missing. Eval on fresh worlds (new names), edited and deleted facts from training worlds (notes vs memory), and real countries whose capital the notes change. Idea from ZeroFLops, a byte LM whose knowledge lives in an editable memory. The completion budget of this run was 768 tokens (the recipe was raised to 1536 afterwards for the next run); the evaluation uses 1536, so the model is given more room to answer than it had while learning."
+description: "Online GRPO with Halo on procedurally generated fictional worlds. Each question comes with notes; the model must chain 1-4 facts, follow dated updates, and answer unknown when a link is missing. Eval on fresh worlds (new names), edited and deleted facts from training worlds (notes vs memory), and real countries whose capital the notes change. Idea from ZeroFLops, a byte LM whose knowledge lives in an editable memory. The model was trained with a 768-token completion budget (this recipe) and evaluated with 1536, so the model is given more room to answer than it had while learning."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -54,7 +54,7 @@ base_commit: "d18283633f241412d888c2d9a3c3858698be38bd"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: "python launch_hfjobs.py --config readbook-qwen3-4b.yaml --run r1 --wait"       # ONE command that reproduces your result
+  command: "cd competition/readbook && python launch_hfjobs.py --config readbook-qwen3-4b.yaml --run r1 --wait"       # ONE command that reproduces your result
   config: "competition/readbook/readbook-qwen3-4b.yaml"        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
   hardware: "H200"      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
@@ -116,13 +116,13 @@ finetune:
   checkpoint: "Chris4K/readbook-qwen3-4b-r1"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
   recipe: "competition/readbook/readbook-qwen3-4b.yaml"            # path of the Halo config you trained with
-  command: "python launch_hfjobs.py --config readbook-qwen3-4b.yaml --run r1 --wait"           # the training command you ran. Its seed goes in result.seed.
+  command: "cd competition/readbook && python launch_hfjobs.py --config readbook-qwen3-4b.yaml --run r1 --wait"           # the training command you ran. Its seed goes in result.seed.
   dataset: "Chris4K/readbook-worlds"           # where your FULL training dataset is, on HuggingFace
   dataset_code: "competition/readbook/make_worlds.py"      # path of the code that generated it
   generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: "python eval_worlds.py --model MODEL --data Chris4K/readbook-worlds --backend hf --seeds 0,1,2 --max_tokens 1536 --hf_batch 16"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  eval_command: "cd competition/readbook && python eval_worlds.py --model MODEL --data Chris4K/readbook-worlds --backend hf --seeds 0,1,2 --max_tokens 1536 --hf_batch 16"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "Chris4K/readbook-worlds"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
+  post: "https://x.com/zX14_7/status/2132168891287949595"              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
 # ------------------------------------------------------------------------------------------------------------
@@ -149,7 +149,7 @@ partner:
 #   - Before the cutoff, for the judged submission: publish your writeup (below), post on X for a
 #     post-training track (finetune.post), push your final code to your public fork, and make your HuggingFace
 #     model and datasets public. Push nothing after the cutoff, to GitHub or to HuggingFace.
-final_review: false
+final_review: true
 # TRAJECTORIES. Some tracks judge how you worked with coding agents and models. If you used agents and don't
 # submit your trajectories, you're not in those tracks. A submission without trajectories is still judged.
 # Trajectories are the session logs your agents saved while you worked, from your own harness too. Send only
@@ -167,9 +167,9 @@ writeup: "https://huggingface.co/spaces/Chris4K/readbook"         # address of y
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
 artifacts: ["competition/readbook/artifacts/r1-train.log.gz"]       # paths with logs, traces or profiles
-agents: [{"name": "Hermes Agent", "model": "MiniMax-M3"}]          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: "The base-model numbers and the trained-model numbers were measured with the SAME harness (eval_worlds.py --backend hf), the same data, the same settings (temperature 0.7, top_p 0.95, max_tokens 1536) and the same 3 seeds, so the deltas are like-for-like. The eval set is 1436 rows over 5 splits (fresh, edit_seen, missing_seen, realworld, general); the per-kind row counts match the baseline exactly, so the two sides score the same rows. The READBOOK score is the mean of six sub-scores: reading, abstain, edit_follow, missing_seen, real_follow, real_control. edit_memory, missing_memory and real_prior are error rates and must stay low. The training log of the published run is included as an artifact."           # free form: anything else the judges should know
-limitations: "The notes are short - about 25 sentences of one-fact-per-line prose. Real documents are longer, messier, and contradict each other across sections. One model size (4B) and one task family. The real-world test covers capitals only, so real_follow and real_prior measure one narrow kind of contradiction. The training signal is a single binary accuracy reward: it rewards the right answer, not the right reasoning. The published checkpoint was trained with a 768-token completion budget, in which a large share of completions ran out of tokens before reaching \boxed{}; the recipe was raised to 1536 afterwards, so a rerun of the shipped config is NOT a rerun of the run that produced this checkpoint. The evaluation was run on a consumer RTX 5090 rather than on the H200 used for training, and the White Circle policy reward was not exercised."     # free form: where it does not help, what it costs, what you did not test
+agents: [{"name": "Hermes Agent", "model": "MiniMax-M3"}, {"name": "Claude", "model": "claude-opus-5-5"}]          # coding agents used: - {name: "Claude Code", model: "..."}
+notes: "The base-model numbers and the trained-model numbers were measured with the SAME harness (eval_worlds.py --backend hf), the same data, the same settings (temperature 0.7, top_p 0.95, max_tokens 1536) and the same 3 seeds, so the deltas are like-for-like. The eval set is 1436 rows over 5 splits (fresh, edit_seen, missing_seen, realworld, general); the per-kind row counts match the baseline exactly, so the two sides score the same rows. The READBOOK score is the mean of six sub-scores: reading, abstain, edit_follow, missing_seen, real_follow, real_control. edit_memory, missing_memory and real_prior are error rates (lower is better): edit_memory stayed at 0.0 across the 3 seeds, missing_memory and real_prior moved from 0.0 to 0.2 - one row each, in one seed of three. The training log of the published run is included as an artifact."           # free form: anything else the judges should know
+limitations: "The notes are short - about 25 sentences of one-fact-per-line prose. Real documents are longer, messier, and contradict each other across sections. One model size (4B) and one task family. The real-world test covers capitals only, so real_follow and real_prior measure one narrow kind of contradiction. The training signal is a single binary accuracy reward: it rewards the right answer, not the right reasoning. The published checkpoint was trained with a 768-token completion budget - the budget this recipe specifies - in which about a fifth of completions hit the ceiling before reaching \\boxed{} (clipped_ratio 0.22 in the first quarter of training); the evaluation uses 1536, so the model is given more room to answer than it had while learning. The evaluation was run on a consumer RTX 5090 rather than on the H200 used for training, and the White Circle policy reward was not exercised."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.

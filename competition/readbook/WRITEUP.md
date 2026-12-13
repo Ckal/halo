@@ -50,7 +50,7 @@ The question asks for a fact one to four hops away. The model must answer with o
 
 Three more sub-metrics are **errors, so lower is better**: `edit_memory` (repeats the old answer), `missing_memory` (repeats a deleted fact), `real_prior` (prefers world knowledge over the notes). Plus a `general` split — capitals and arithmetic with *no* notes — that the model must not lose while learning to read.
 
-Guessing "the right kind of name" out of the notes scores about 16. A perfect reader scores 100.
+Guessing "the right kind of name" out of the notes scores 13.7 (`results/_check_guess.json`). A perfect reader scores 100 on every sub-metric.
 
 ### Splits
 
@@ -93,33 +93,32 @@ Online GRPO with Halo, on a single H200, 54 minutes.
 Three things in the recipe are worth calling out because they were found by measurement, not by guessing:
 
 - **The completion budget was 768 for this run, and the training log is the
-  authority.** The recipe on disk now reads `max_completion_length: 1536`, but
-  that line was edited *after* the run that produced the published checkpoint:
-  the training log covering 2026-12-12 12:03–12:54 (the run pushed to the Hub
-  at 12:56) records `completions/max_length: 768` on 192 of its 300 steps and
-  contains no `1536` anywhere. So the published r1 was trained with a 768-token
-  completion budget, and the config file's current value describes a *later*
-  configuration, not this checkpoint.
+  authority.** The recipe on disk reads `max_completion_length: 768`, and the
+  training log of the run that produced the published checkpoint (2026-12-12
+  12:03–12:54, pushed to the Hub at 12:56) records `completions/max_length:
+  768` on 192 of its 300 steps and contains no `1536` anywhere. So the recipe and
+  the run agree: this checkpoint was trained with a 768-token completion budget.
 - **Why 768 was the wrong budget, measured rather than guessed.** At 768 the
-  model ran out of tokens mid-reasoning and often never reached `\boxed{}` —
-  `clipped_ratio` 0.59 and `frac_reward_zero_std` 0.5 in the first steps, so
-  half the groups carried no gradient signal. Raising the budget to 1536 fixes
-  that; it is the setting for the next run, not for this checkpoint. The
-  evaluation uses 1536, so the model is given more room to answer than it had
-  while learning — which can only help the numbers reported here, never hurt
-  them.
+  model ran out of tokens mid-reasoning and sometimes never reached `\boxed{}`:
+  `clipped_ratio` averaged 0.22 over the first quarter of training (peaking at
+  0.97 on single steps), and `frac_reward_zero_std` averaged 0.60 there, so many
+  groups carried no gradient signal. The evaluation uses 1536, so the model is
+  given more room to answer than it had while learning — which can only help the
+  numbers reported here, never hurt them.
 - **Reward scaling has to be `group`.** A single binary reward per group has zero variance in half the steps; `scale_rewards: group` is what makes those steps informative.
 
 ### The learning curve (from the training log)
 
 | | first quarter | last quarter |
 |---|---|---|
-| reward (accuracy) | 0.668 | **0.892** |
-| mean completion length | 478 tok | **372 tok** |
-| clipped ratio | 0.104 | **0.035** |
-| frac_reward_zero_std | 0.528 | **0.736** |
+| reward (accuracy) | 0.642 | **0.877** |
+| mean completion length | 421 tok | **365 tok** |
+| clipped ratio | 0.224 | **0.033** |
+| frac_reward_zero_std | 0.603 | **0.740** |
 
-The model got better **and shorter**. That second half matters: the base model's mean reply was 462 characters and it often narrated the notes back; the trained model commits to an answer. Clipping fell by 3×, so the gain is not an artefact of longer chains that got truncated.
+The model got better **and shorter**: mean completion length fell from 421 to 365 tokens while the reward rose, and clipping fell by 6.8×, so the gain is not an artefact of longer chains that got truncated.
+
+At *evaluation* time the trained model is not shorter — it is far longer. Its mean reply is 1,681 characters against the base model's 462, because the trained model walks the chain step by step before committing to an answer, where the base model jumps straight to one. That longer style is what lets it chain 3 and 4 hops correctly, and it is also its one new failure mode: 5–8 of 1,436 replies per seed ran past the 1,536-token evaluation cap without ever emitting `\boxed{}` (`no_box` 0.09% → 0.44%), which is why `no_box` is the one sub-metric that got worse.
 
 ## 5. Results
 
@@ -141,23 +140,27 @@ Both sides are measured with the same harness (`eval_worlds.py --backend hf`), t
 | `real_prior` (lower is better) | 0.0 ± 0.0 | 0.2 ± 0.4 | +0.2 |
 | `general` | 99.3 ± 0.7 | 99.8 ± 0.4 | +0.5 |
 | `strict_all` | 86.0 ± 0.3 | 95.3 ± 0.2 | +9.2 |
+| `no_box` (lower is better) | 0.1 ± 0.1 | 0.4 ± 0.1 | +0.3 |
 
-The eval set is 1,436 rows over 5 splits. The three error rates (`edit_memory`, `missing_memory`, `real_prior`) are lower-is-better: `edit_memory` stayed at 0.0, `missing_memory` and `real_prior` moved from 0.0 to 0.2 (one row in each of 1,436 across three seeds), so the gain does not come from the model guessing more often. `general` is the control that must not drop: it went 99.3 → 99.8.
+The eval set is 1,436 rows over 5 splits. The three error rates (`edit_memory`, `missing_memory`, `real_prior`) are lower-is-better: `edit_memory` stayed at 0.0, while `missing_memory` and `real_prior` moved from 0.0 to 0.2 - one row each, in one seed of three. `general` is the no-notes control: it went 99.3 -> 99.8. `no_box` is the one sub-metric that got worse (0.09% -> 0.44%): the trained model reasons at length, so a few replies ran past the token cap before emitting an answer.
 
 ## 6. Reproducing
 
 ```bash
-# the eval, on any model, 3 seeds
-python competition/readbook/eval_worlds.py \
+# the eval, on any model, 3 seeds (from the top of the repo)
+cd competition/readbook && python eval_worlds.py \
   --model Chris4K/readbook-qwen3-4b-r1 \
   --data Chris4K/readbook-worlds \
   --seeds 0,1,2
 
 # the training
-uvx whitehalo==1.3.1 launch grpo/online competition/readbook/readbook-qwen3-4b.yaml \
-  --nproc 1 -- --output_dir=/outputs/r1 --push_to_hub=true \
-  --hub_model_id=Chris4K/readbook-qwen3-4b-r1
+cd competition/readbook && python launch_hfjobs.py \
+  --config readbook-qwen3-4b.yaml --run r1 --wait
 ```
+
+The training command launches `uvx whitehalo==1.3.1 launch grpo/online <config> --nproc 1`
+on Hugging Face Jobs and pushes the result to the Hub; `launch_hfjobs.py` is the wrapper
+that does it.
 
 ## 7. Platforms used
 
@@ -165,7 +168,7 @@ uvx whitehalo==1.3.1 launch grpo/online competition/readbook/readbook-qwen3-4b.y
 |---|---|---|
 | **Hugging Face Jobs** | the training run: vLLM server + Halo GRPO trainer in one network group, 1× H200 | 54 min |
 | **Hugging Face Hub** | model, dataset, this writeup | — |
-| **Local RTX 5090** (32 GB) | **all evaluation**, `eval_worlds.py --backend hf` (transformers, `device_map=auto`) | 6 runs (3 seeds per side), 3–5 h each |
+| **Local RTX 5090** (32 GB) | **all evaluation**, `eval_worlds.py --backend hf` (transformers, `device_map=auto`) | 6 runs (3 seeds per side): the trained model 3.0–5.4 h each, the base model 0.3–1.4 h each |
 | **White Circle** | the reward policies in `readbook-policies.json` were **authored but not used in training** — no White Circle environment was provisioned, so run 2 did not run and the shipped r1 has an accuracy-only reward | — |
 
 Modal was tried for the evaluation harness and **could not be used**: the account
