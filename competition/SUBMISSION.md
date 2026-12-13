@@ -40,9 +40,9 @@ reading, abstain, edit_follow, missing_seen, real_follow, real_control.
 <!-- The two numbers below are the measured ones: the base model and the trained model,
 each over the same 3 seeds with the same harness, data and settings. -->
 
-- Base model (Qwen3-4B-Instruct-2507): <!-- from result.baseline -->
-- Trained model (Chris4K/readbook-qwen3-4b-r1): <!-- from result.value -->
-- Change: <!-- from result.value - result.baseline -->
+- Base model (Qwen3-4B-Instruct-2507): 91.73
+- Trained model (Chris4K/readbook-qwen3-4b-r1): 97.01
+- Change: +5.28
 
 Per measured point, from `result.points`: every sub-score and its delta, including the
 three error rates (`edit_memory`, `missing_memory`, `real_prior`), which are lower-is-better

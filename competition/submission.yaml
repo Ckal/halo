@@ -68,18 +68,29 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
-  seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
+  metric: "READBOOK"        # what you measured, for example "tokens per second per GPU" or "task success"
+  unit: "percent"
+  baseline: 91.7315    # headline number WITHOUT your change (base commit, or the base model)
+  value: 97.0093       # the same WITH it
+  repeats: 3     # how many times you measured each side. At least 3.
+  seed: 0
+  conditions: "temperature 0.7, top_p 0.95, max_tokens 1536, hf backend, 1,436 eval rows, seeds 0,1,2"    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  points:
+    - {label: "reading (fresh worlds, 1-4 hops)", baseline: 74.0556, value: 91.5556}
+    - {label: "abstain (missing link -> unknown)", baseline: 96, value: 98.3333}
+    - {label: "edit_follow (changed fact, notes win)", baseline: 83.1667, value: 96}
+    - {label: "edit_memory (old answer, lower is better)", baseline: 0, value: 0}
+    - {label: "missing_seen (deleted fact -> unknown)", baseline: 97.1667, value: 97.8333}
+    - {label: "missing_memory (old answer, lower is better)", baseline: 0, value: 0.1667}
+    - {label: "real_follow (notes change a real capital)", baseline: 100, value: 98.3333}
+    - {label: "real_prior (real answer, lower is better)", baseline: 0, value: 0.2083}
+    - {label: "real_control (true capital, no notes)", baseline: 100, value: 100}
+    - {label: "general: capitals without notes (must not drop)", baseline: 99.2647, value: 99.7549}
+    - {label: "general: arithmetic without notes (must not drop)", baseline: 99, value: 99.6667}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -162,4 +173,4 @@ limitations: "The notes are short - about 25 sentences of one-fact-per-line pros
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
-extra: {}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+extra: {model: "Qwen/Qwen3-4B-Instruct-2507"}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}

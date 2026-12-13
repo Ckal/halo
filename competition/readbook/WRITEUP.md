@@ -123,7 +123,26 @@ The model got better **and shorter**. That second half matters: the base model's
 
 ## 5. Results
 
-*(numbers filled from the 3-seed eval; see `results/`)*
+Both sides are measured with the same harness (`eval_worlds.py --backend hf`), the same data, the same settings and the same seeds (0, 1, 2), so the deltas are like-for-like.
+
+**READBOOK: 91.7 → 97.0 (+5.3 points).**
+
+| metric | base (Qwen3-4B-Instruct-2507) | r1 (readbook-qwen3-4b-r1) | delta |
+|---|---|---|---|
+| `READBOOK` | 91.7 ± 0.0 | 97.0 ± 0.3 | +5.3 |
+| `reading` | 74.1 ± 1.0 | 91.6 ± 0.2 | +17.5 |
+| `abstain` | 96.0 ± 1.0 | 98.3 ± 1.2 | +2.3 |
+| `edit_follow` | 83.2 ± 0.3 | 96.0 ± 0.5 | +12.8 |
+| `missing_seen` | 97.2 ± 0.3 | 97.8 ± 1.0 | +0.7 |
+| `real_follow` | 100.0 ± 0.0 | 98.3 ± 1.6 | -1.7 |
+| `real_control` | 100.0 ± 0.0 | 100.0 ± 0.0 | +0.0 |
+| `edit_memory` (lower is better) | 0.0 ± 0.0 | 0.0 ± 0.0 | +0.0 |
+| `missing_memory` (lower is better) | 0.0 ± 0.0 | 0.2 ± 0.3 | +0.2 |
+| `real_prior` (lower is better) | 0.0 ± 0.0 | 0.2 ± 0.4 | +0.2 |
+| `general` | 99.3 ± 0.7 | 99.8 ± 0.4 | +0.5 |
+| `strict_all` | 86.0 ± 0.3 | 95.3 ± 0.2 | +9.2 |
+
+The eval set is 1,436 rows over 5 splits. The three error rates (`edit_memory`, `missing_memory`, `real_prior`) are lower-is-better: `edit_memory` stayed at 0.0, `missing_memory` and `real_prior` moved from 0.0 to 0.2 (one row in each of 1,436 across three seeds), so the gain does not come from the model guessing more often. `general` is the control that must not drop: it went 99.3 → 99.8.
 
 ## 6. Reproducing
 
@@ -146,7 +165,7 @@ uvx whitehalo==1.3.1 launch grpo/online competition/readbook/readbook-qwen3-4b.y
 |---|---|---|
 | **Hugging Face Jobs** | the training run: vLLM server + Halo GRPO trainer in one network group, 1× H200 | 54 min |
 | **Hugging Face Hub** | model, dataset, this writeup | — |
-| **Local RTX 5090** (32 GB) | **all evaluation**, `eval_worlds.py --backend hf` (transformers, `device_map=auto`) | 5 runs × ~3.7 h |
+| **Local RTX 5090** (32 GB) | **all evaluation**, `eval_worlds.py --backend hf` (transformers, `device_map=auto`) | 6 runs (3 seeds per side), 3–5 h each |
 | **White Circle** | the reward policies in `readbook-policies.json` were **authored but not used in training** — no White Circle environment was provisioned, so run 2 did not run and the shipped r1 has an accuracy-only reward | — |
 
 Modal was tried for the evaluation harness and **could not be used**: the account

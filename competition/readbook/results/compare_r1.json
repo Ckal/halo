@@ -1,0 +1,53 @@
+{
+  "metric": "READBOOK (mean of the six up-numbers, %)",
+  "baseline": 91.73148148148148,
+  "value": 97.00925925925925,
+  "per_metric": [
+    {
+      "label": "reading",
+      "baseline": 74.05555555555556,
+      "value": 91.55555555555556,
+      "delta": 17.5
+    },
+    {
+      "label": "abstain",
+      "baseline": 96.0,
+      "value": 98.33333333333333,
+      "delta": 2.3333333333333286
+    },
+    {
+      "label": "edit_follow",
+      "baseline": 83.16666666666667,
+      "value": 96.0,
+      "delta": 12.833333333333329
+    },
+    {
+      "label": "missing_seen",
+      "baseline": 97.16666666666667,
+      "value": 97.83333333333333,
+      "delta": 0.6666666666666572
+    },
+    {
+      "label": "real_follow",
+      "baseline": 100.0,
+      "value": 98.33333333333333,
+      "delta": -1.6666666666666714
+    },
+    {
+      "label": "real_control",
+      "baseline": 100.0,
+      "value": 100.0,
+      "delta": 0.0
+    }
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "max_tokens": 1536,
+  "temperature": 0.7,
+  "backend": "hf",
+  "baseline_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "value_model": "C:/Users/Chris4K/models/readbook-qwen3-4b-r1"
+}

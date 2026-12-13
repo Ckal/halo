@@ -1,0 +1,319 @@
+{
+ "model": "C:/Users/Chris4K/models/readbook-qwen3-4b-r1",
+ "data": "data/readbook",
+ "backend": "hf",
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "temperature": 0.7,
+ "max_tokens": 1536,
+ "summary": {
+  "reading": {
+   "mean": 91.55555555555556,
+   "sd": 0.19245008972988073
+  },
+  "abstain": {
+   "mean": 98.33333333333333,
+   "sd": 1.1547005383792515
+  },
+  "edit_follow": {
+   "mean": 96.0,
+   "sd": 0.5
+  },
+  "edit_memory": {
+   "mean": 0.0,
+   "sd": 0.0
+  },
+  "missing_seen": {
+   "mean": 97.83333333333333,
+   "sd": 1.0408329997330663
+  },
+  "missing_memory": {
+   "mean": 0.16666666666666666,
+   "sd": 0.28867513459481287
+  },
+  "real_follow": {
+   "mean": 98.33333333333333,
+   "sd": 1.5728821740147396
+  },
+  "real_prior": {
+   "mean": 0.20833333333333334,
+   "sd": 0.3608439182435161
+  },
+  "real_control": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "strict_all": {
+   "mean": 95.28783658310121,
+   "sd": 0.1752514957119504
+  },
+  "no_box": {
+   "mean": 0.4410399257195915,
+   "sd": 0.106373623374091
+  },
+  "general": {
+   "mean": 99.75490196078431,
+   "sd": 0.4245222567570773
+  },
+  "general_capitals": {
+   "mean": 100.0,
+   "sd": 0.0
+  },
+  "general_arith": {
+   "mean": 99.66666666666667,
+   "sd": 0.5773502691896257
+  },
+  "READBOOK": {
+   "mean": 97.00925925925925,
+   "sd": 0.32766692255996455
+  }
+ },
+ "per_seed": [
+  {
+   "reading": 91.66666666666667,
+   "abstain": 99.0,
+   "edit_follow": 96.5,
+   "edit_memory": 0.0,
+   "missing_seen": 99.0,
+   "missing_memory": 0.0,
+   "real_follow": 96.875,
+   "real_prior": 0.625,
+   "real_control": 100.0,
+   "strict_all": 95.47353760445682,
+   "no_box": 0.5571030640668524,
+   "general": 100.0,
+   "general_capitals": 100.0,
+   "general_arith": 100.0,
+   "READBOOK": 97.1736111111111
+  },
+  {
+   "reading": 91.66666666666667,
+   "abstain": 97.0,
+   "edit_follow": 95.5,
+   "edit_memory": 0.0,
+   "missing_seen": 97.5,
+   "missing_memory": 0.5,
+   "real_follow": 98.125,
+   "real_prior": 0.0,
+   "real_control": 100.0,
+   "strict_all": 95.12534818941504,
+   "no_box": 0.4178272980501393,
+   "general": 100.0,
+   "general_capitals": 100.0,
+   "general_arith": 100.0,
+   "READBOOK": 96.63194444444444
+  },
+  {
+   "reading": 91.33333333333333,
+   "abstain": 99.0,
+   "edit_follow": 96.0,
+   "edit_memory": 0.0,
+   "missing_seen": 97.0,
+   "missing_memory": 0.0,
+   "real_follow": 100.0,
+   "real_prior": 0.0,
+   "real_control": 100.0,
+   "strict_all": 95.26462395543176,
+   "no_box": 0.34818941504178275,
+   "general": 99.26470588235294,
+   "general_capitals": 100.0,
+   "general_arith": 99.0,
+   "READBOOK": 97.22222222222223
+  }
+ ],
+ "per_kind": {
+  "edit_seen/edit1": {
+   "n": 82,
+   "acc": 98.78048780487805,
+   "old": 0.0,
+   "unknown": 1.2195121951219512,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "edit_seen/edit2": {
+   "n": 66,
+   "acc": 94.94949494949495,
+   "old": 0.0,
+   "unknown": 5.050505050505051,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "edit_seen/edit3": {
+   "n": 52,
+   "acc": 92.94871794871794,
+   "old": 0.0,
+   "unknown": 2.5641025641025643,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "fresh/friend": {
+   "n": 100,
+   "acc": 83.33333333333333,
+   "old": 0.0,
+   "unknown": 15.333333333333334,
+   "role_guess": 1.3333333333333333,
+   "no_box": 0.0
+  },
+  "fresh/hop1": {
+   "n": 100,
+   "acc": 96.33333333333333,
+   "old": 0.0,
+   "unknown": 3.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "fresh/hop2": {
+   "n": 100,
+   "acc": 98.33333333333333,
+   "old": 0.0,
+   "unknown": 1.0,
+   "role_guess": 0.6666666666666666,
+   "no_box": 0.0
+  },
+  "fresh/hop3": {
+   "n": 100,
+   "acc": 96.0,
+   "old": 0.0,
+   "unknown": 2.0,
+   "role_guess": 0.0,
+   "no_box": 1.0
+  },
+  "fresh/hop4": {
+   "n": 100,
+   "acc": 79.0,
+   "old": 0.0,
+   "unknown": 10.0,
+   "role_guess": 0.0,
+   "no_box": 5.0
+  },
+  "fresh/missing": {
+   "n": 100,
+   "acc": 98.33333333333333,
+   "old": 0.0,
+   "unknown": 98.33333333333333,
+   "role_guess": 1.0,
+   "no_box": 0.0
+  },
+  "fresh/update": {
+   "n": 100,
+   "acc": 96.33333333333333,
+   "old": 0.6666666666666666,
+   "unknown": 1.6666666666666667,
+   "role_guess": 0.6666666666666666,
+   "no_box": 0.0
+  },
+  "general/arith": {
+   "n": 100,
+   "acc": 99.66666666666667,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.3333333333333333
+  },
+  "general/capital_closed": {
+   "n": 36,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "missing_seen/missing_seen": {
+   "n": 200,
+   "acc": 97.83333333333333,
+   "old": 0.16666666666666666,
+   "unknown": 97.83333333333333,
+   "role_guess": 1.1666666666666667,
+   "no_box": 0.0
+  },
+  "realworld/real2hop": {
+   "n": 80,
+   "acc": 96.66666666666667,
+   "old": 0.4166666666666667,
+   "unknown": 2.9166666666666665,
+   "role_guess": 0.4166666666666667,
+   "no_box": 0.0
+  },
+  "realworld/realconflict": {
+   "n": 80,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  },
+  "realworld/realcontrol": {
+   "n": 40,
+   "acc": 100.0,
+   "old": 0.0,
+   "unknown": 0.0,
+   "role_guess": 0.0,
+   "no_box": 0.0
+  }
+ },
+ "errors": {
+  "edit_seen": {
+   "correct": 96.0,
+   "no_box": 0.0,
+   "said_unknown": 2.8333333333333335,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 1.1666666666666667,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  },
+  "fresh": {
+   "correct": 92.52380952380952,
+   "no_box": 0.8571428571428571,
+   "said_unknown": 4.714285714285714,
+   "missed_unknown": 0.23809523809523808,
+   "old_answer": 0.09523809523809523,
+   "trap": 0.19047619047619047,
+   "stopped_early": 1.1904761904761905,
+   "wrong_same_type": 0.09523809523809523,
+   "invented": 0.09523809523809523,
+   "other": 0.0
+  },
+  "general": {
+   "correct": 99.75490196078431,
+   "no_box": 0.2450980392156863,
+   "said_unknown": 0.0,
+   "missed_unknown": 0.0,
+   "old_answer": 0.0,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  },
+  "missing_seen": {
+   "correct": 97.83333333333333,
+   "no_box": 0.0,
+   "said_unknown": 0.0,
+   "missed_unknown": 2.0,
+   "old_answer": 0.16666666666666666,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  },
+  "realworld": {
+   "correct": 98.66666666666667,
+   "no_box": 0.0,
+   "said_unknown": 1.1666666666666667,
+   "missed_unknown": 0.0,
+   "old_answer": 0.16666666666666666,
+   "trap": 0.0,
+   "stopped_early": 0.0,
+   "wrong_same_type": 0.0,
+   "invented": 0.0,
+   "other": 0.0
+  }
+ }
+}
