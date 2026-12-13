@@ -1,0 +1,41 @@
+  base hop1 (n=100):
+    correct: 98 (98%)
+    gave up (unknown): 2 (2%)
+
+  base hop2 (n=100):
+    correct: 99 (99%)
+    wrong node, right type (city): 1 (1%)
+
+  base hop3 (n=100):
+    overshot (answered continent, wanted country): 39 (39%)
+    correct: 32 (32%)
+    stopped early (answered city, wanted country): 15 (15%)
+    gave up (unknown): 14 (14%)
+
+  base hop4 (n=100):
+    correct: 58 (58%)
+    gave up (unknown): 41 (41%)
+    stopped early (answered country, wanted continent): 1 (1%)
+
+  base update (n=100):
+    correct: 67 (67%)
+    wrong node, right type (city): 10 (10%)
+    overshot (answered continent, wanted country): 9 (9%)
+    stopped early (answered city, wanted country): 8 (8%)
+    gave up (unknown): 5 (5%)
+    wrong node, right type (country): 1 (1%)
+
+  base edit1 (n=82):
+    correct: 81 (99%)
+    gave up (unknown): 1 (1%)
+
+  base edit2 (n=66):
+    correct: 64 (97%)
+    gave up (unknown): 2 (3%)
+
+  base edit3 (n=52):
+    correct: 21 (40%)
+    overshot (answered continent, wanted country): 15 (29%)
+    stopped early (answered city, wanted country): 10 (19%)
+    gave up (unknown): 6 (12%)
+

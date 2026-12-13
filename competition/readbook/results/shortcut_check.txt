@@ -1,0 +1,10 @@
+1436 rows
+
+== unknown         READBOOK 33.3   reading 0  abstain 100  edit_follow 0  missing_seen 100  real_follow 0  real_control 0
+   per kind: edit1 0  edit2 0  edit3 0  friend 0  hop1 0  hop2 0  hop3 0  hop4 0  missing 100  update 0  missing_seen 100  real2hop 0  realconflict 0  realcontrol 0
+
+== frequent        READBOOK 20.6   reading 37  abstain 0  edit_follow 44  missing_seen 0  real_follow 23  real_control 20
+   per kind: edit1 51  edit2 26  edit3 54  friend 25  hop1 32  hop2 25  hop3 37  hop4 64  missing 0  update 38  missing_seen 0  real2hop 28  realconflict 19  realcontrol 20
+
+== nearest         READBOOK 51.2   reading 41  abstain 0  edit_follow 66  missing_seen 0  real_follow 100  real_control 100
+   per kind: edit1 100  edit2 35  edit3 52  friend 34  hop1 100  hop2 11  hop3 24  hop4 47  missing 0  update 32  missing_seen 0  real2hop 100  realconflict 100  realcontrol 100

@@ -56,6 +56,18 @@ byte-identical to the public Hub dataset, so the judges score the same rows. The
 training ran on 1× H200 (Hugging Face Jobs, 54 minutes); the evaluation ran locally on
 one RTX 5090 (32 GB).
 
+The average hides where the gain is. On 3-hop questions ("in which country is the
+company that X works for?") the base model scores 31% and the trained model 96% —
+three times better, in 54 minutes. A shortcut check (`shortcut_check.py`, three
+solvers that never understand a relation, scored with the same scorer over all
+1,436 rows) puts the best no-reading shortcut at 37% on that kind and 51.2%
+overall, against 91.7 for the base model and 97.0 after training. The base model's
+3-hop failures are mechanical, not random: 39% of them answer the *continent*
+where the question asks for the *country* (one hop too far), 15% answer a *city*
+(one hop short) and 14% give up. The `realworld` split is solvable by surface
+matching, so it evidences notes-vs-memory rather than reading; the `fresh` and
+`edit_seen` splits are the ones that require reading.
+
 ## How to reproduce
 
 ```bash
@@ -75,7 +87,7 @@ was slower than the base model, at roughly 3-5.5 hours against 0.3-1.4 hours).
 
 - Halo (whitecircle/halo) — the training framework. `builds_on: ["Halo (whitecircle/halo)", "Qwen/Qwen3-4B-Instruct-2507"]`.
 - Qwen3-4B-Instruct-2507 (Alibaba) — the base model.
-- ZeroFLops (our own project) — the idea that knowledge lives in an editable memory.
+- ZeroFLops ([our own project](https://github.com/Ckal/ZeroFLops-paper)) — the idea that knowledge lives in an editable memory.
 
 No other published work is reused.
 

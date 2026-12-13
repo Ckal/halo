@@ -144,7 +144,64 @@ Both sides are measured with the same harness (`eval_worlds.py --backend hf`), t
 
 The eval set is 1,436 rows over 5 splits. The three error rates (`edit_memory`, `missing_memory`, `real_prior`) are lower-is-better: `edit_memory` stayed at 0.0, while `missing_memory` and `real_prior` moved from 0.0 to 0.2 - one row each, in one seed of three. `general` is the no-notes control: it went 99.3 -> 99.8. `no_box` is the one sub-metric that got worse (0.09% -> 0.44%): the trained model reasons at length, so a few replies ran past the token cap before emitting an answer.
 
-## 6. Reproducing
+## 6. Does it really read? (shortcut check)
+
+A benchmark can be passed without reading. `shortcut_check.py` runs three solvers
+that never understand a relation, scored with `eval_worlds.py`'s own scorer over
+all 1,436 eval rows, 3 seeds. They are given an unfair advantage: the list of
+candidate names of the right type (`same_type` in the data).
+
+| Solver | READBOOK |
+|---|---|
+| always "unknown" | 33.3 |
+| most frequent name of the right type | 20.6 |
+| name closest to the subject, linked through any shared note line | 51.2 |
+| **Base Qwen3-4B** | **91.7** |
+| **After training (r1)** | **97.0** |
+
+Per question kind, against the **best** of the three shortcuts for that kind, so
+the check cannot be accused of picking a weak solver:
+
+| Question kind | Best shortcut | Base | Trained |
+|---|---|---|---|
+| 3 hops ("in which country is the company that X works for?") | 37 | 31 | **96** |
+| follow a dated update | 38 | 64 | **96** |
+| edited fact, 3 hops | 54 | 41 | **93** |
+| 4 hops | 64 | 58 | **79** |
+
+Two things are worth stating plainly.
+
+**The multi-hop gain is the real result.** On 3-hop questions the model went
+from 31% to 96% — three times better, in 54 minutes — while the best shortcut
+that does no reading at all reaches 37%. The base model's 31% is *below* that
+shortcut: on its own it cannot solve 3-hop questions, because it does not follow
+the chain. The headline average moves only 5 points because the easy kinds were
+already near 100%.
+
+**The base model's 3-hop failures are mechanical, not random.** Classifying each
+of its wrong answers by the type it gave (`failure_modes.py`; the type is read
+off the note templates in `make_worlds.py`) shows: 39% answered the *continent*
+where the question asked for the *country* — it walked one hop too far — 15%
+answered a *city*, i.e. stopped one hop short, and 14% gave up. It is not
+guessing: every wrong answer is a name that appears in the notes. Training
+taught it to follow the chain exactly as far as the question asks.
+
+**One honest caveat.** The `realworld` split is solvable by surface matching —
+the best shortcut scores 100% on it, because that split tests notes vs. memory
+(nothing changed, or a changed capital), not reading. So `real_follow` and
+`real_control` do not evidence reading; the `fresh` and `edit_seen` splits do.
+
+Reproduce it with:
+
+```bash
+cd competition/readbook && python shortcut_check.py .      # the three shortcut solvers
+cd competition/readbook && python failure_modes.py base    # why the base model fails
+```
+
+Output: `results/shortcut_check.txt`, `results/shortcut_check.md` and
+`results/failure_modes_base.txt`.
+
+## 7. Reproducing
 
 ```bash
 # the eval, on any model, 3 seeds (from the top of the repo)
@@ -162,7 +219,7 @@ The training command launches `uvx whitehalo==1.3.1 launch grpo/online <config> 
 on Hugging Face Jobs and pushes the result to the Hub; `launch_hfjobs.py` is the wrapper
 that does it.
 
-## 7. Platforms used
+## 8. Platforms used
 
 | Platform | What ran there | How much |
 |---|---|---|
@@ -179,19 +236,19 @@ listed in `partner_tracks`. The base-model numbers and the trained-model numbers
 in `results/` both come from the same local harness on the same GPU, with the
 same settings, which is what makes them comparable.
 
-## 8. Third-party materials
+## 9. Third-party materials
 
 - **Halo** (White Circle) — the training framework. `builds_on: ["Halo (whitecircle/halo)", "Qwen/Qwen3-4B-Instruct-2507"]`.
 - **Qwen3-4B-Instruct-2507** (Alibaba) — the base model.
-- **ZeroFLOps** (our own project) — the idea that knowledge lives in an editable memory.
+- **ZeroFLOps** ([our own project](https://github.com/Ckal/ZeroFLops-paper)) — the idea that knowledge lives in an editable memory.
 
 No other published work is reused.
 
-## 9. Team lead
+## 10. Team lead
 
 **Team lead: @Ckal** (Christof Kaller).
 
-## 10. Limitations
+## 11. Limitations
 
 - The notes are short — about 25 sentences of one-fact-per-line prose. Real documents are longer, messier, and contradict each other across sections.
 - One model size (4B) and one task family. The result is about teaching a reader, not about general instruction-following.
