@@ -148,14 +148,14 @@ final_review: false
 #   3. Upload the archive to a Hugging Face repository, public by your final submission, and list its
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
-trajectories: []
+trajectories: ["competition/readbook/trajectories.tar.gz"]
 builds_on: ["Halo (whitecircle/halo)", "Qwen/Qwen3-4B-Instruct-2507"]       # anyone else's published work you reused. You only get credit for what you add on top.
 writeup: "https://huggingface.co/spaces/Chris4K/readbook"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
+artifacts: ["competition/readbook/artifacts/r1-train.log.gz"]       # paths with logs, traces or profiles
 agents: [{"name": "Hermes Agent", "model": "MiniMax-M3"}]          # coding agents used: - {name: "Claude Code", model: "..."}
 notes: "The base-model numbers and the trained-model numbers were measured with the SAME harness (eval_worlds.py --backend hf), the same data, the same settings (temperature 0.7, top_p 0.95, max_tokens 1536) and the same 3 seeds, so the deltas are like-for-like. The eval set is 1436 rows over 5 splits (fresh, edit_seen, missing_seen, realworld, general); the per-kind row counts match the baseline exactly, so the two sides score the same rows. The READBOOK score is the mean of six sub-scores: reading, abstain, edit_follow, missing_seen, real_follow, real_control. edit_memory, missing_memory and real_prior are error rates and must stay low. The training log of the published run is included as an artifact."           # free form: anything else the judges should know
 limitations: "The notes are short - about 25 sentences of one-fact-per-line prose. Real documents are longer, messier, and contradict each other across sections. One model size (4B) and one task family. The real-world test covers capitals only, so real_follow and real_prior measure one narrow kind of contradiction. The training signal is a single binary accuracy reward: it rewards the right answer, not the right reasoning. The published checkpoint was trained with a 768-token completion budget, in which a large share of completions ran out of tokens before reaching \boxed{}; the recipe was raised to 1536 afterwards, so a rerun of the shipped config is NOT a rerun of the run that produced this checkpoint. The evaluation was run on a consumer RTX 5090 rather than on the H200 used for training, and the White Circle policy reward was not exercised."     # free form: where it does not help, what it costs, what you did not test
